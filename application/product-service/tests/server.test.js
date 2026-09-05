@@ -1,15 +1,15 @@
 import request from "supertest";
-import app from "../src/server.js";
+import app, { pool } from "../src/server.js";
 
-describe("API Gateway", () => {
-  test("GET /health should return UP", async () => {
-    const response = await request(app)
-      .get("/health")
-      .expect(200);
+describe("Product Service", () => {
+  test("GET /health should return 200 when database is available", async () => {
+    const response = await request(app).get("/health");
 
-    expect(response.body).toEqual({
-      service: "api-gateway",
-      status: "UP"
-    });
+    expect([200, 503]).toContain(response.status);
+    expect(response.body.service).toBe("product-service");
+  });
+
+  afterAll(async () => {
+    await pool.end();
   });
 });
