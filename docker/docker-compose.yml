@@ -1,0 +1,51 @@
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: nexcart-postgres
+    environment:
+      POSTGRES_USER: nexcart
+      POSTGRES_PASSWORD: nexcart123
+      POSTGRES_DB: nexcart
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  mysql:
+    image: mysql:8.4
+    container_name: nexcart-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: nexcart123
+      MYSQL_DATABASE: nexcart
+      MYSQL_USER: nexcart
+      MYSQL_PASSWORD: nexcart123
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  mongodb:
+    image: mongo:8
+    container_name: nexcart-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: nexcart
+      MONGO_INITDB_ROOT_PASSWORD: nexcart123
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  redis:
+    image: redis:7
+    container_name: nexcart-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  postgres_data:
+  mysql_data:
+  mongodb_data:
+  redis_data:

@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: user-service
+
+  datasource:
+#    url: jdbc:postgresql://localhost:5432/nexcart
+    url: jdbc:postgresql://localhost:5432/nexcart?options=-c%20TimeZone%3DUTC
+    username: nexcart
+    password: nexcart123
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
