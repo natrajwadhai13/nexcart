@@ -3,6 +3,10 @@ stages:
   - test
   - build
 
+# =========================
+# Repository Validation
+# =========================
+
 validate:
   stage: validate
   image: alpine:latest
@@ -16,11 +20,16 @@ validate:
     - test -f application/user-service/pom.xml
     - test -f application/order-service/pom.xml
     - test -f application/product-service/package.json
+    - test -f application/api-gateway/package.json
     - test -f application/frontend/package.json
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
     - echo "NexCart repository validation completed successfully."
-    
+
+# =========================
+# Java Services
+# =========================
+
 user-service-test:
   stage: test
   image: maven:3.9-eclipse-temurin-21
@@ -28,16 +37,71 @@ user-service-test:
     - cd application/user-service
     - mvn clean test
 
-test:
+order-service-test:
   stage: test
-  image: alpine:latest
+  image: maven:3.9-eclipse-temurin-21
   script:
-    - echo "Running NexCart tests..."
-    - echo "Tests completed successfully."
+    - cd application/order-service
+    - mvn clean test
+
+# =========================
+# Node.js Services
+# =========================
+
+product-service-test:
+  stage: test
+  image: node:22
+  script:
+    - cd application/product-service
+    - npm ci
+    - npm test
+
+api-gateway-test:
+  stage: test
+  image: node:22
+  script:
+    - cd application/api-gateway
+    - npm ci
+    - npm test
+
+# =========================
+# Python Services
+# =========================
+
+payment-service-test:
+  stage: test
+  image: python:3.14
+  script:
+    - cd application/payment-service
+    - pip install --no-cache-dir -r requirements.txt
+    - python -m compileall app
+
+notification-service-test:
+  stage: test
+  image: python:3.14
+  script:
+    - cd application/notification-service
+    - pip install --no-cache-dir -r requirements.txt
+    - python -m compileall app
+
+# =========================
+# Frontend
+# =========================
+
+frontend-build:
+  stage: build
+  image: node:22
+  script:
+    - cd application/frontend
+    - npm ci
+    - npm run build
+
+# =========================
+# Basic Build
+# =========================
 
 build:
   stage: build
   image: alpine:latest
   script:
-    - echo "Building NexCart..."
-    - echo "Build completed successfully."
+    - echo "NexCart build stage completed."
