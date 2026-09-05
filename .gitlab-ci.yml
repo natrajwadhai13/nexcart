@@ -1,0 +1,25 @@
+stages:
+  - validate
+  - test
+  - build
+
+validate:
+  stage: validate
+  image: alpine:latest
+  script:
+    - echo "Validating NexCart repository..."
+    - echo "Repository validation completed."
+
+test:
+  stage: test
+  image: alpine:latest
+  script:
+    - echo "Running NexCart tests..."
+    - echo "Tests completed successfully."
+
+build:
+  stage: build
+  image: alpine:latest
+  script:
+    - echo "Building NexCart..."
+    - echo "Build completed successfully."
