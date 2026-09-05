@@ -119,9 +119,10 @@ app.post("/api/products", async (req, res) => {
 
 // Start server
 if (process.env.NODE_ENV !== "test") {
-app.listen(PORT, () => {
-  console.log(`Product Service listening on ${PORT}`);
-});
+  app.listen(PORT, () => {
+    console.log(`Product Service listening on ${PORT}`);
+  });
 }
 
+export { app, pool };
 export default app;
