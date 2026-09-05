@@ -20,6 +20,13 @@ validate:
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
     - echo "NexCart repository validation completed successfully."
+    
+user-service-test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - cd application/user-service
+    - mvn clean test
 
 test:
   stage: test
