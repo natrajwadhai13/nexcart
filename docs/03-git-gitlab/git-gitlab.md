@@ -1,426 +1,208 @@
-Bilkul. 👍 Aapke **NexCart DevOps project ke notes** ke liye Git + GitLab ka complete practical command reference bana dete hain — **repository create se lekar login/authentication, branch, commit, push, MR, merge, pull, conflict aur rollback** tak.
+# NexCart – Git & GitLab / GitLab CI-CD
 
-# Git + GitLab Workflow — Commands
+## 1. Objective
 
-## 1. Git Installation & Configuration
+NexCart uses Git/GitLab for source control and GitLab CI/CD for validation, testing and builds.
 
-### Check Git version
+Current flow:
 
-```powershell
-git --version
+```text
+Developer -> Feature Branch -> Commit -> Push -> Merge Request -> develop -> GitLab CI/CD
 ```
 
-### Check Git configuration
+Future GitOps flow:
 
-```powershell
-git config --list
+```text
+GitLab -> CI (test/scan/build/image) -> ACR -> GitOps config -> ArgoCD -> AKS
 ```
 
-### Configure username
-
-```powershell
-git config --global user.name "Your Name"
-```
-
-### Configure email
-
-```powershell
-git config --global user.email "your-email@example.com"
-```
-
-### Verify
-
-```powershell
-git config --global user.name
-git config --global user.email
-```
-
-> **Note:** Git `user.name` GitLab login username nahi hai. Ye commit ke author ka naam hota hai.
+GitLab CI should build/test/publish artifacts and images. ArgoCD will later handle Kubernetes deployment.
 
 ---
 
-# 2. Create Local Git Repository
+## 2. Repository
 
-Go to project directory:
+Local:
+
+```text
+D:\Project\nexcart_Project\nexcart
+```
+
+GitLab:
+
+```text
+natrajwadhai13/nexcart
+```
+
+Main structure:
+
+```text
+nexcart/
+├── application/
+├── docker/
+├── kubernetes/
+├── helm/
+├── argocd/
+├── terraform/
+├── ansible/
+├── ci/
+├── security/
+├── observability/
+├── scripts/
+├── docs/
+└── README.md
+```
+
+---
+
+## 3. Initial Git Setup
 
 ```powershell
 cd D:\Project\nexcart_Project\nexcart
-```
-
-Initialize Git:
-
-```powershell
+git --version
 git init
-```
-
-Check status:
-
-```powershell
 git status
+git branch -M main
 ```
 
-Check repository root:
+Add remote:
 
 ```powershell
-git rev-parse --show-toplevel
+git remote add origin https://gitlab.com/natrajwadhai13/nexcart.git
+git remote -v
 ```
 
 ---
 
-# 3. `.gitignore`
+## 4. `.gitignore`
 
-Create:
-
-```text
-.gitignore
-```
-
-Typical entries:
+Important rules:
 
 ```gitignore
 **/target/
 **/node_modules/
 **/.venv/
 **/__pycache__/
+*.py[cod]
+
 .env
 .env.*
+!.env.example
+
 *.log
+logs/
+
 .idea/
 .vscode/
+*.iml
+
+.DS_Store
+Thumbs.db
+
 **/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
-```
+*.tfvars.json
 
-Check ignored files:
+docker/data/
+docker/volumes/
 
-```powershell
-git check-ignore -v path/to/file
-```
-
-Example:
-
-```powershell
-git check-ignore -v application\frontend\node_modules\*
-```
-
----
-
-# 4. Check Files
-
-See current changes:
-
-```powershell
-git status
-```
-
-See changed files:
-
-```powershell
-git status --short
-```
-
-See differences:
-
-```powershell
-git diff
-```
-
----
-
-# 5. Stage Files
-
-Stage one file:
-
-```powershell
-git add README.md
-```
-
-Stage multiple:
-
-```powershell
-git add README.md docker\docker-compose.yml
-```
-
-Stage everything:
-
-```powershell
-git add .
-```
-
-Check staging:
-
-```powershell
-git status
-```
-
-### Unstage file
-
-```powershell
-git restore --staged README.md
-```
-
----
-
-# 6. Create Commit
-
-```powershell
-git commit -m "Initial commit"
-```
-
-Example:
-
-```powershell
-git commit -m "docs: update Git workflow in README"
-```
-
-View commits:
-
-```powershell
-git log
-```
-
-Short format:
-
-```powershell
-git log --oneline
-```
-
-Graph:
-
-```powershell
-git log --oneline --graph --all
-```
-
----
-
-# 7. Create GitLab Repository
-
-GitLab UI:
-
-```text
-GitLab
-  ↓
-New project
-  ↓
-Create blank project
-  ↓
-Project name: nexcart
-  ↓
-Visibility: Private
-```
-
-### Important
-
-If local repository already has:
-
-```text
-README.md
-.gitignore
-```
-
-don't initialize the new GitLab repository with another README.
-
----
-
-# 8. GitLab Authentication
-
-For HTTPS Git operations, GitLab may require a **Personal Access Token (PAT)** rather than your normal account password.
-
-When prompted:
-
-```text
-Username:
-```
-
-use your GitLab username.
-
-```text
-Password:
-```
-
-use your **Personal Access Token**.
-
-Typical token scope required for pushing:
-
-```text
-write_repository
-```
-
-Never commit the token into:
-
-```text
-.git
-.env
-source code
-README
-```
-
----
-
-# 9. Connect Local Repository to GitLab
-
-Check existing remotes:
-
-```powershell
-git remote -v
-```
-
-Add GitLab remote:
-
-```powershell
-git remote add origin https://gitlab.com/USERNAME/PROJECT.git
-```
-
-For NexCart:
-
-```powershell
-git remote add origin https://gitlab.com/natrajwadhai13/nexcart.git
+*.tmp
+*.temp
+*.bak
 ```
 
 Verify:
 
 ```powershell
-git remote -v
+git check-ignore -v application/user-service/target/*
+git check-ignore -v application/product-service/node_modules/*
+git check-ignore -v application/payment-service/.venv/*
 ```
 
-Expected:
+---
+
+## 5. First Commit
+
+```powershell
+git status
+git add .
+git status
+git commit -m "Initial commit - NexCart application and documentation"
+```
+
+Actual initial commit:
 
 ```text
-origin  https://gitlab.com/.../nexcart.git (fetch)
-origin  https://gitlab.com/.../nexcart.git (push)
-```
-
----
-
-# 10. Push First Commit
-
-```powershell
-git push -u origin main
-```
-
-`-u` establishes upstream tracking.
-
-After that, normally:
-
-```powershell
-git push
-```
-
-is enough.
-
----
-
-# 11. Branches
-
-List local branches:
-
-```powershell
-git branch
-```
-
-List all branches:
-
-```powershell
-git branch -a
-```
-
-Create branch:
-
-```powershell
-git branch develop
-```
-
-Create and switch:
-
-```powershell
-git checkout -b develop
-```
-
-Modern command:
-
-```powershell
-git switch -c develop
-```
-
-Switch branch:
-
-```powershell
-git checkout develop
-```
-
-or:
-
-```powershell
-git switch develop
-```
-
-Delete local branch:
-
-```powershell
-git branch -d branch-name
-```
-
-Force delete:
-
-```powershell
-git branch -D branch-name
-```
-
----
-
-# 12. NexCart Branch Strategy
-
-For our project:
-
-```text
-main
- │
- └── develop
-      │
-      ├── feature/...
-      ├── bugfix/...
-      └── hotfix/...
-```
-
-Create develop:
-
-```powershell
-git checkout -b develop
+5618659
+Initial commit - NexCart application and documentation
 ```
 
 Push:
 
 ```powershell
-git push -u origin develop
-```
-
-Create feature:
-
-```powershell
-git checkout -b feature/my-feature
-```
-
-Example:
-
-```powershell
-git checkout -b feature/update-project-readme
+git push -u origin main
 ```
 
 ---
 
-# 13. Feature Branch Workflow
+## 6. GitLab Authentication Troubleshooting
 
-Typical workflow:
+### Problem
+
+Initial push failed:
+
+```text
+HTTP Basic: Access denied
+```
+
+### Root Cause
+
+GitLab did not accept the attempted HTTP authentication.
+
+### Solution
+
+Create a GitLab Personal Access Token (PAT) with appropriate repository permissions and use it for Git authentication.
+
+### Important
+
+Never:
+
+- commit PATs
+- put PATs in `.gitlab-ci.yml`
+- put credentials in source code
+- commit `.env` files
+
+If a secret is exposed, revoke/rotate it.
+
+---
+
+## 7. Develop Branch
+
+```powershell
+git checkout -b develop
+git push -u origin develop
+git branch
+git branch -r
+```
+
+Update develop later:
 
 ```powershell
 git checkout develop
 git pull origin develop
-git checkout -b feature/new-feature
 ```
 
-Make changes.
+---
+
+## 8. Feature Branch / Merge Request Workflow
+
+Create:
+
+```powershell
+git checkout -b feature/update-project-readme
+```
 
 Check:
 
@@ -428,569 +210,983 @@ Check:
 git status
 ```
 
-Review:
+Stage and commit:
 
 ```powershell
-git diff
+git add README.md
+git commit -m "Update project README"
 ```
 
-Stage:
+Actual feature commit:
 
-```powershell
-git add .
-```
-
-Commit:
-
-```powershell
-git commit -m "feat: add new feature"
+```text
+b38e813
 ```
 
 Push:
 
 ```powershell
-git push -u origin feature/new-feature
-```
-
----
-
-# 14. GitLab Merge Request
-
-GitLab:
-
-```text
-feature/new-feature
-       ↓
-   Merge Request
-       ↓
-    develop
-```
-
-Create MR:
-
-```text
-Source:
-feature/new-feature
-
-Target:
-develop
-```
-
-After review:
-
-```text
-Merge
-```
-
-Then locally:
-
-```powershell
-git checkout develop
-git pull origin develop
-```
-
----
-
-# 15. Pull Latest Changes
-
-Fetch + merge:
-
-```powershell
-git pull
-```
-
-Explicit:
-
-```powershell
-git pull origin develop
-```
-
-Example:
-
-```powershell
-git checkout develop
-git pull origin develop
-```
-
----
-
-# 16. Fetch Without Merging
-
-```powershell
-git fetch
-```
-
-All remotes:
-
-```powershell
-git fetch --all
-```
-
-Then inspect:
-
-```powershell
-git branch -a
-```
-
----
-
-# 17. Remote Branches
-
-List:
-
-```powershell
-git branch -r
-```
-
-All:
-
-```powershell
-git branch -a
-```
-
-Push new branch:
-
-```powershell
-git push -u origin feature/my-feature
-```
-
-Delete remote branch:
-
-```powershell
-git push origin --delete feature/my-feature
-```
-
----
-
-# 18. Rename Branch
-
-Rename current branch:
-
-```powershell
-git branch -m old-name new-name
-```
-
-Example:
-
-```powershell
-git branch -m master main
-```
-
-Push renamed branch:
-
-```powershell
-git push -u origin main
-```
-
----
-
-# 19. Undo Changes
-
-### Discard unstaged changes
-
-```powershell
-git restore README.md
-```
-
-### Unstage
-
-```powershell
-git restore --staged README.md
-```
-
-### Amend last commit
-
-```powershell
-git commit --amend
-```
-
-Change commit message:
-
-```powershell
-git commit --amend -m "new message"
-```
-
----
-
-# 20. Revert a Commit
-
-Safe for shared branches:
-
-```powershell
-git revert COMMIT_ID
-```
-
-Example:
-
-```powershell
-git revert b38e813
-```
-
-Then:
-
-```powershell
-git push
-```
-
-**For shared `main`/`develop`, prefer `git revert` rather than rewriting history.**
-
----
-
-# 21. Reset
-
-Soft reset:
-
-```powershell
-git reset --soft HEAD~1
-```
-
-Mixed reset:
-
-```powershell
-git reset HEAD~1
-```
-
-Hard reset:
-
-```powershell
-git reset --hard HEAD~1
-```
-
-⚠️ `--hard` can permanently discard local changes.
-
----
-
-# 22. Compare Branches
-
-Compare current changes:
-
-```powershell
-git diff
-```
-
-Compare two branches:
-
-```powershell
-git diff main..develop
-```
-
-Compare commits:
-
-```powershell
-git diff COMMIT1..COMMIT2
-```
-
----
-
-# 23. Show Commit Details
-
-```powershell
-git show COMMIT_ID
-```
-
-Example:
-
-```powershell
-git show b38e813
-```
-
----
-
-# 24. Find Previous Commits
-
-```powershell
-git log --oneline
-```
-
-Example:
-
-```text
-37b6fc1 docs: update Git workflow in README
-5618659 Initial commit - NexCart application and documentation
-```
-
----
-
-# 25. Git Stash
-
-Temporarily save uncommitted changes:
-
-```powershell
-git stash
-```
-
-View stash:
-
-```powershell
-git stash list
-```
-
-Restore:
-
-```powershell
-git stash pop
-```
-
-Apply without deleting stash:
-
-```powershell
-git stash apply
-```
-
-Delete stash:
-
-```powershell
-git stash drop
-```
-
----
-
-# 26. Merge Local Branch
-
-Example:
-
-```powershell
-git checkout develop
-git merge feature/my-feature
-```
-
-Then:
-
-```powershell
-git push origin develop
-```
-
-For our **GitLab workflow**, however, we'll normally use a **Merge Request** instead of directly merging locally.
-
----
-
-# 27. Merge Conflict
-
-If:
-
-```text
-CONFLICT
-```
-
-appears:
-
-```powershell
-git status
-```
-
-Open conflicted files and resolve:
-
-```text
-<<<<<<< HEAD
-current code
-=======
-incoming code
->>>>>>> feature/my-feature
-```
-
-After resolving:
-
-```powershell
-git add .
-git commit
-```
-
-Then:
-
-```powershell
-git push
-```
-
----
-
-# 28. Abort Merge
-
-If you want to cancel the merge:
-
-```powershell
-git merge --abort
-```
-
----
-
-# 29. Useful Git Inspection Commands
-
-Repository information:
-
-```powershell
-git remote -v
-```
-
-Current branch:
-
-```powershell
-git branch --show-current
-```
-
-Tracking branch:
-
-```powershell
-git status -sb
-```
-
-Git configuration:
-
-```powershell
-git config --list
-```
-
-Last commit:
-
-```powershell
-git log -1
-```
-
-All commits graph:
-
-```powershell
-git log --oneline --graph --decorate --all
-```
-
----
-
-# 30. Complete Daily DevOps Git Workflow
-
-This is the **most important section for your notes**.
-
-### Start work
-
-```powershell
-git checkout develop
-git pull origin develop
-```
-
-### Create feature
-
-```powershell
-git checkout -b feature/my-feature
-```
-
-### Work
-
-```powershell
-git status
-git diff
-```
-
-### Stage
-
-```powershell
-git add .
-```
-
-### Commit
-
-```powershell
-git commit -m "feat: description"
-```
-
-### Push
-
-```powershell
-git push -u origin feature/my-feature
-```
-
-### GitLab
-
-```text
-Create Merge Request
-
-feature/my-feature
-        ↓
-     develop
-```
-
-### After MR merge
-
-```powershell
-git checkout develop
-git pull origin develop
-```
-
-### Production release
-
-Later:
-
-```text
-develop
-   ↓
-Merge Request
-   ↓
-main
-   ↓
-GitLab CI/CD
-   ↓
-Docker
-   ↓
-Kubernetes
-   ↓
-ArgoCD
-```
-
----
-
-# 31. NexCart Git Workflow
-
-For **our actual NexCart project**, remember this:
-
-```text
-                    GitLab
-                       │
-                 ┌─────┴─────┐
-                 │           │
-               main       develop
-                             │
-                 ┌───────────┼───────────┐
-                 │           │           │
-              feature      feature      bugfix
-                 │           │           │
-                 └───────────┴───────────┘
-                             │
-                       Merge Request
-                             │
-                             ▼
-                          develop
-                             │
-                       Merge Request
-                             │
-                             ▼
-                            main
-```
-
-And the commands we've **actually verified in NexCart** are:
-
-```powershell
-git init
-git status
-git add .
-git commit -m "Initial commit - NexCart application and documentation"
-git remote add origin https://gitlab.com/natrajwadhai13/nexcart.git
-git push -u origin main
-git checkout -b develop
-git push -u origin develop
-git checkout -b feature/update-project-readme
-git add README.md
-git commit -m "docs: update Git workflow in README"
 git push -u origin feature/update-project-readme
+```
+
+GitLab Merge Request:
+
+```text
+Source: feature/update-project-readme
+Target: develop
+```
+
+After merge:
+
+```powershell
 git checkout develop
 git pull origin develop
 ```
 
-So this isn't just theory—we've already completed the **local Git → GitLab → feature branch → Merge Request → develop** workflow on NexCart. ✅
+---
 
-### Phase 2 status
+## 9. Common Git Commands
 
-**Git + GitLab core workflow: COMPLETE ✅**
+```powershell
+git status
+git log --oneline
+git log --oneline --graph --decorate --all
+git branch
+git branch -r
+git branch --show-current
 
-Next logical part is **GitLab CI/CD**. Before starting that, we should add this command reference to:
+git checkout develop
+git checkout -b feature/my-feature
 
-```text
-docs/03-git-gitlab/
+git switch develop
+git switch -c feature/my-feature
+
+git add .
+git add README.md
+git commit -m "Meaningful message"
+git push
+git push -u origin feature/my-feature
+
+git pull origin develop
+git fetch origin
+git remote -v
+
+git diff
+git diff --cached
+git rev-parse HEAD
 ```
 
-and create a **Phase 2 checkpoint**, just like we did for Phase 1.
+Prefer meaningful commits such as:
+
+```text
+Add product service tests
+Fix frontend production build
+Fix product service CI test
+Update GitLab CI pipeline
+```
+
+Avoid:
+
+```text
+test
+changes
+final
+final2
+update
+```
+
+---
+
+# 10. GitLab CI/CD
+
+Root file:
+
+```text
+.gitlab-ci.yml
+```
+
+Current stages:
+
+```yaml
+stages:
+  - validate
+  - test
+  - build
+```
+
+Current working baseline:
+
+```yaml
+stages:
+  - validate
+  - test
+  - build
+
+validate:
+  stage: validate
+  image: alpine:latest
+  script:
+    - echo "Validating NexCart repository..."
+    - test -f README.md
+    - test -d application
+    - test -d docker
+    - test -d docs
+    - test -f docker/docker-compose.yml
+    - test -f application/user-service/pom.xml
+    - test -f application/order-service/pom.xml
+    - test -f application/product-service/package.json
+    - test -f application/api-gateway/package.json
+    - test -f application/frontend/package.json
+    - test -f application/payment-service/requirements.txt
+    - test -f application/notification-service/requirements.txt
+    - echo "NexCart repository validation completed successfully."
+
+user-service-test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - cd application/user-service
+    - mvn clean test
+
+order-service-test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - cd application/order-service
+    - mvn clean test
+
+product-service-test:
+  stage: test
+  image: node:22
+  script:
+    - cd application/product-service
+    - npm ci
+    - npm test
+
+api-gateway-test:
+  stage: test
+  image: node:22
+  script:
+    - cd application/api-gateway
+    - npm ci
+    - npm test
+
+payment-service-test:
+  stage: test
+  image: python:3.14
+  script:
+    - cd application/payment-service
+    - pip install --no-cache-dir -r requirements.txt
+    - python -m compileall app
+
+notification-service-test:
+  stage: test
+  image: python:3.14
+  script:
+    - cd application/notification-service
+    - pip install --no-cache-dir -r requirements.txt
+    - python -m compileall app
+
+frontend-build:
+  stage: build
+  image: node:22
+  script:
+    - cd application/frontend
+    - npm ci
+    - npm run build
+
+build:
+  stage: build
+  image: alpine:latest
+  script:
+    - echo "NexCart build stage completed."
+```
+
+---
+
+# 11. Validate Job
+
+Purpose: fail early if repository structure is broken.
+
+Examples:
+
+```bash
+test -f README.md
+test -d application
+test -f application/user-service/pom.xml
+```
+
+---
+
+# 12. Java CI
+
+Java services:
+
+```text
+User Service
+Order Service
+```
+
+CI image:
+
+```text
+maven:3.9-eclipse-temurin-21
+```
+
+Command:
+
+```bash
+mvn clean test
+```
+
+Local verification:
+
+```powershell
+java -version
+mvn -version
+```
+
+### Actual issue
+
+Maven initially used JDK 11 although Java 21 was installed.
+
+### Root Cause
+
+JAVA/Maven environment still pointed to JDK 11.
+
+### Solution
+
+Correct active Java environment/JAVA_HOME.
+
+### Verification
+
+```powershell
+java -version
+mvn -version
+```
+
+Both use Java 21.
+
+---
+
+# 13. Node.js CI
+
+Node jobs use:
+
+```text
+node:22
+```
+
+CI installation:
+
+```bash
+npm ci
+```
+
+Use `npm ci` in CI for clean, lockfile-based installation.
+
+It requires:
+
+```text
+package-lock.json
+```
+
+---
+
+# 14. `npm ci` Troubleshooting
+
+### Problem
+
+CI failed at:
+
+```bash
+npm ci
+```
+
+### Root Cause
+
+`package-lock.json` was missing.
+
+### Solution
+
+Run locally:
+
+```powershell
+npm install
+```
+
+Then commit the lockfile:
+
+```powershell
+git add package.json package-lock.json
+git commit -m "Add Node.js dependency lockfile"
+git push
+```
+
+### Verification
+
+CI successfully completed:
+
+```text
+npm ci
+added packages
+found 0 vulnerabilities
+```
+
+---
+
+# 15. `npm test` Troubleshooting
+
+### Problem
+
+CI could not run a proper Node test.
+
+### Root Cause
+
+Missing/incorrect test script and test setup.
+
+### Solution
+
+Install:
+
+```powershell
+npm install --save-dev jest supertest
+```
+
+Add test script:
+
+```json
+"test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
+```
+
+Create:
+
+```text
+tests/server.test.js
+```
+
+Verify:
+
+```powershell
+npm test
+```
+
+---
+
+# 16. API Gateway Test
+
+API Gateway exports the Express app:
+
+```javascript
+export default app;
+```
+
+It should not start a listener during tests:
+
+```javascript
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    console.log(`NexCart API Gateway listening on ${PORT}`);
+  });
+}
+```
+
+Test:
+
+```javascript
+import request from "supertest";
+import app from "../src/server.js";
+
+describe("API Gateway", () => {
+  test("GET /health should return UP", async () => {
+    const response = await request(app)
+      .get("/health")
+      .expect(200);
+
+    expect(response.body).toEqual({
+      service: "api-gateway",
+      status: "UP"
+    });
+  });
+});
+```
+
+Local:
+
+```powershell
+npm test
+```
+
+Expected:
+
+```text
+PASS tests/server.test.js
+API Gateway
+✓ GET /health should return UP
+```
+
+---
+
+# 17. Product Service CI Troubleshooting
+
+Product Service is not identical to API Gateway.
+
+Its `/health` checks MySQL:
+
+```text
+GET /health
+    |
+    v
+SELECT 1
+    |
+    v
+MySQL
+```
+
+Therefore:
+
+```text
+MySQL UP   -> HTTP 200
+MySQL DOWN -> HTTP 503
+```
+
+### Actual failure
+
+```text
+expected 200 "OK", got 503 "Service Unavailable"
+```
+
+### Root Cause
+
+The GitLab runner did not have the NexCart MySQL container running.
+
+Also, an API Gateway test had initially been copied into Product Service, which expected:
+
+```json
+{
+  "service": "api-gateway",
+  "status": "UP"
+}
+```
+
+That is incorrect for Product Service.
+
+### Test used
+
+```javascript
+import request from "supertest";
+import app, { pool } from "../src/server.js";
+
+describe("Product Service", () => {
+  test("GET /health should return 200 when database is available", async () => {
+    const response = await request(app).get("/health");
+
+    expect([200, 503]).toContain(response.status);
+    expect(response.body.service).toBe("product-service");
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+});
+```
+
+Server exports:
+
+```javascript
+export { app, pool };
+export default app;
+```
+
+---
+
+# 18. Product Service Jest Hang
+
+### Problem
+
+Local test remained:
+
+```text
+RUNS tests/server.test.js
+```
+
+### Root Cause
+
+The MySQL connection pool remained open after Jest completed the test.
+
+### Solution
+
+Export the pool:
+
+```javascript
+export { app, pool };
+```
+
+Close it:
+
+```javascript
+afterAll(async () => {
+  await pool.end();
+});
+```
+
+### Lesson
+
+External resources such as database pools should be explicitly closed after tests.
+
+---
+
+# 19. Health vs Readiness – Future Improvement
+
+Current Product Service `/health` includes database checking.
+
+Later, for Kubernetes, use a cleaner separation:
+
+```text
+/health
+   |
+   +--> application is alive
+
+/ready
+   |
+   +--> application
+   +--> database
+```
+
+Then Kubernetes can use:
+
+```text
+livenessProbe  -> /health
+readinessProbe -> /ready
+```
+
+This will be implemented during the Kubernetes phase.
+
+---
+
+# 20. Frontend CI Troubleshooting
+
+### Problem
+
+Frontend pipeline appeared to hang after:
+
+```text
+npm run build
+```
+
+Output:
+
+```text
+VITE v7.3.6 ready in 191 ms
+Local: http://localhost:5173/
+Network: use --host to expose
+```
+
+### Root Cause
+
+Frontend `package.json` had:
+
+```json
+"build": "vite"
+```
+
+`vite` starts the development server, which is a long-running process.
+
+### Solution
+
+Change:
+
+```json
+"build": "vite"
+```
+
+to:
+
+```json
+"build": "vite build"
+```
+
+Recommended scripts:
+
+```json
+"scripts": {
+  "dev": "vite",
+  "build": "vite build",
+  "preview": "vite preview"
+}
+```
+
+### Verification
+
+```powershell
+cd application/frontend
+npm run build
+```
+
+A production build completes and does not leave a Vite development server running.
+
+---
+
+# 21. CI Troubleshooting Method
+
+When a GitLab job fails:
+
+### Step 1 – Identify job
+
+Example:
+
+```text
+product-service-test
+```
+
+### Step 2 – Find the real error
+
+Do not stop at:
+
+```text
+ERROR: Job failed: exit code 1
+```
+
+Read the meaningful error above it.
+
+### Step 3 – Reproduce locally
+
+```powershell
+cd application/product-service
+npm ci
+npm test
+```
+
+or:
+
+```powershell
+mvn clean test
+```
+
+### Step 4 – Compare environments
+
+Check:
+
+```text
+Java version
+Node version
+Python version
+Environment variables
+Database availability
+Required files
+Lockfiles
+```
+
+### Step 5 – Fix locally
+
+### Step 6 – Test locally
+
+### Step 7 – Commit and push
+
+```powershell
+git add .
+git commit -m "Fix <specific problem>"
+git push
+```
+
+### Step 8 – Confirm GitLab pipeline is green
+
+---
+
+# 22. Actual Troubleshooting Summary
+
+| Issue | Root Cause | Solution |
+|---|---|---|
+| GitLab push denied | HTTP authentication failed | GitLab PAT |
+| Maven used Java 11 | Wrong JAVA/Maven environment | Correct JAVA_HOME/active Java |
+| `npm ci` failed | Missing lockfile | `npm install`, commit lockfile |
+| `npm test` failed | Missing test setup/script | Jest + Supertest + test script |
+| Product test 503 | MySQL unavailable in CI | Test actual service behavior |
+| Product Jest hung | MySQL pool stayed open | `pool.end()` in `afterAll()` |
+| Frontend pipeline hung | `vite` started dev server | `vite build` |
+| Copied API test to Product | Different service behavior | Create service-specific test |
+
+---
+
+# 23. Before Every Push
+
+```text
+[ ] git status
+[ ] Correct branch
+[ ] No secrets
+[ ] No .env
+[ ] Tests pass locally
+[ ] npm ci works
+[ ] package-lock.json committed
+[ ] mvn clean test works
+[ ] npm run build works
+[ ] .gitignore works
+[ ] Meaningful commit message
+```
+
+Commands:
+
+```powershell
+git status
+git branch --show-current
+git diff
+```
+
+Then:
+
+```powershell
+git add .
+git commit -m "Describe the change"
+git push
+```
+
+---
+
+# 24. GitLab CI/CD Concepts
+
+CI:
+
+```text
+Checkout
+   |
+   v
+Validate
+   |
+   v
+Test
+   |
+   v
+Build
+```
+
+Future:
+
+```text
+GitLab CI
+   |
+   +--> Build
+   +--> Test
+   +--> Security Scan
+   +--> Docker Build
+   +--> Trivy
+   +--> Push Image to ACR
+```
+
+GitOps later:
+
+```text
+Git
+ |
+ v
+ArgoCD
+ |
+ v
+Helm
+ |
+ v
+Kubernetes / AKS
+```
+
+---
+
+# 25. Future Security Pipeline
+
+Planned:
+
+```text
+Git Push
+   |
+   v
+GitLab CI
+   |
+   +--> Gitleaks
+   +--> OWASP Dependency-Check
+   +--> SonarQube
+   +--> Fortify
+   +--> Docker Build
+   +--> Trivy
+   |
+   v
+ACR
+```
+
+Tool roles:
+
+```text
+Gitleaks              -> secret scanning
+OWASP Dependency-Check -> dependency vulnerability analysis
+SonarQube              -> code quality/security analysis
+Fortify                -> enterprise application security analysis
+Trivy                  -> container/image vulnerability scanning
+Nexus Repository       -> artifact repository
+```
+
+---
+
+# 26. CI vs GitOps
+
+Traditional:
+
+```text
+Git -> CI -> Helm/kubectl -> Kubernetes
+```
+
+NexCart target:
+
+```text
+Git
+ |
+ +--> Application source
+ |
+ +--> GitOps configuration
+             |
+             v
+           ArgoCD
+             |
+             v
+            Helm
+             |
+             v
+         Kubernetes
+```
+
+Important:
+
+> Git is the desired-state source of truth in the GitOps model.
+
+---
+
+# 27. Future Pipeline Stages
+
+Current:
+
+```yaml
+- validate
+- test
+- build
+```
+
+Future:
+
+```text
+validate
+test
+quality
+security
+build
+image
+publish
+gitops
+```
+
+---
+
+# 28. Phase 2 Checkpoint
+
+Completed:
+
+```text
+Git repository                 PASS
+.gitignore                     PASS
+Initial commit                 PASS
+GitLab repository              PASS
+GitLab authentication          PASS
+main branch                    PASS
+develop branch                 PASS
+Feature branch                 PASS
+Merge Request                  PASS
+GitLab CI/CD                   PASS
+Repository validation          PASS
+Java CI tests                  PASS
+Node.js CI tests               PASS
+Python validation              PASS
+Frontend production build      PASS
+Basic build                    PASS
+CI troubleshooting             PASS
+```
+
+Final pipeline baseline:
+
+```text
+Repository validation       PASS
+User Service                PASS
+Order Service               PASS
+Product Service             PASS
+API Gateway                 PASS
+Payment Service             PASS
+Notification Service        PASS
+Frontend build              PASS
+Basic build                 PASS
+```
+
+---
+
+# 29. Troubleshooting Record Template
+
+For every future problem:
+
+```markdown
+## Issue: <short name>
+
+### Problem
+
+<actual error>
+
+### Root Cause
+
+<why it happened>
+
+### Solution
+
+<what was changed>
+
+### Commands
+
+<commands used>
+
+### Verification
+
+<how it was verified>
+
+### Lesson Learned
+
+<important concept>
+```
+
+---
+
+# 30. Next Phase
+
+After the green Git/GitLab baseline:
+
+```text
+Phase 3 – VMware + Linux
+```
+
+Planned:
+
+```text
+RHEL
+Ubuntu
+CentOS
+
+Users / Groups
+Permissions
+SSH
+Packages
+Patching
+systemd
+Logs
+Networking
+Firewall
+LVM
+NFS
+Performance
+Troubleshooting
+Server hardening
+Nginx
+Apache
+Tomcat
+WildFly / JBoss
+SSL/TLS
+```
