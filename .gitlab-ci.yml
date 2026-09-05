@@ -8,7 +8,18 @@ validate:
   image: alpine:latest
   script:
     - echo "Validating NexCart repository..."
-    - echo "Repository validation completed."
+    - test -f README.md
+    - test -d application
+    - test -d docker
+    - test -d docs
+    - test -f docker/docker-compose.yml
+    - test -f application/user-service/pom.xml
+    - test -f application/order-service/pom.xml
+    - test -f application/product-service/package.json
+    - test -f application/frontend/package.json
+    - test -f application/payment-service/requirements.txt
+    - test -f application/notification-service/requirements.txt
+    - echo "NexCart repository validation completed successfully."
 
 test:
   stage: test
