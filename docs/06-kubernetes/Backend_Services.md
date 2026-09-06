@@ -325,3 +325,10 @@ find application -name Dockerfile
 ```
 
 Send me the output. Then we'll build the images.
+
+
+=============================
+
+One small verification
+
+docker exec nexcart-control-plane crictl images | grep nexcart
