@@ -522,3 +522,22 @@ kubectl get pvc
 ```
 
 Then we'll move directly to **backend services**, where the interesting Kubernetes work starts.
+
+
+=============================
+
+Kubernetes concepts already practiced
+
+You've now practically covered:
+
+Namespace
+Deployment
+Service
+ClusterIP
+PersistentVolumeClaim
+StorageClass
+Labels/selectors
+Container environment variables
+Volume mounts
+Kubernetes DNS/service discover
+
