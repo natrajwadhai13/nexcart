@@ -166,3 +166,359 @@ kubectl get pvc
 ```
 
 Then we'll continue with MySQL.
+
+==================================
+
+Pod          → Running ✅
+Ready        → True ✅
+Service      → postgres:5432 ✅
+PVC          → Bound, 1Gi ✅
+Storage      → standard StorageClass ✅
+Database     → nexcart ✅
+User         → nexcart ✅
+Timezone     → UTC ✅
+
+========================================
+
+Perfect. ✅ **PostgreSQL is fully working in Kubernetes.**
+
+Your output confirms all important pieces:
+
+```text
+Pod          → Running ✅
+Ready        → True ✅
+Service      → postgres:5432 ✅
+PVC          → Bound, 1Gi ✅
+Storage      → standard StorageClass ✅
+Database     → nexcart ✅
+User         → nexcart ✅
+Timezone     → UTC ✅
+```
+
+The `Events` section is also clean:
+
+```text
+Successfully pulled image
+Created container
+Started container
+```
+
+So there is **no Kubernetes issue here**.
+
+## Step 5.7.1 — PostgreSQL DONE
+
+One useful observation for your interview:
+
+> I deployed PostgreSQL using a Kubernetes Deployment, exposed it internally using a ClusterIP Service, and persisted the database data using a PersistentVolumeClaim. The PostgreSQL container initializes the database with UTC timezone.
+
+---
+
+# Step 5.7.2 — Deploy MySQL
+
+Now create this file in your Windows VS Code:
+
+```text
+kubernetes/databases/mysql.yaml
+```
+
+Use:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              value: nexcart123
+            - name: MYSQL_DATABASE
+              value: nexcart
+            - name: MYSQL_USER
+              value: nexcart
+            - name: MYSQL_PASSWORD
+              value: nexcart123
+          volumeMounts:
+            - name: mysql-storage
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: mysql-storage
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+```
+
+Then on Ubuntu:
+
+```bash
+cd /home/devops/nexcart
+kubectl apply -f kubernetes/databases/mysql.yaml
+```
+
+Check:
+
+```bash
+kubectl get pods
+kubectl get svc
+kubectl get pvc
+```
+
+We want:
+
+```text
+mysql-xxxxx       1/1   Running
+postgres-xxxxx    1/1   Running
+```
+
+and:
+
+```text
+mysql       ClusterIP    ...    3306/TCP
+postgres    ClusterIP    ...    5432/TCP
+```
+
+### Important
+
+Notice the application will **not** use:
+
+```text
+localhost:3307
+```
+
+inside Kubernetes.
+
+Later Product Service will connect using the Kubernetes DNS/service name:
+
+```text
+mysql:3306
+```
+
+Similarly:
+
+```text
+user-service → postgres:5432
+order-service → postgres:5432
+payment-service → mongodb:27017
+notification-service → redis:6379
+```
+
+This is one of the key differences between our **local Docker environment** and **Kubernetes service discovery**.
+
+For now, deploy only **MySQL** and send me:
+
+```bash
+kubectl get pods
+kubectl get svc
+kubectl get pvc
+```
+
+Then we'll deploy MongoDB and Redis.
+
+=====================================
+
+Yes 👍, time बचाने के लिए **MongoDB + Redis दोनों साथ में** deploy करते हैं.
+
+Create these two files in VS Code:
+
+### `kubernetes/databases/mongodb.yaml`
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      containers:
+        - name: mongodb
+          image: mongo:8
+          ports:
+            - containerPort: 27017
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: nexcart
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              value: nexcart123
+          volumeMounts:
+            - name: mongodb-storage
+              mountPath: /data/db
+      volumes:
+        - name: mongodb-storage
+          persistentVolumeClaim:
+            claimName: mongodb-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+spec:
+  selector:
+    app: mongodb
+  ports:
+    - port: 27017
+      targetPort: 27017
+```
+
+### `kubernetes/databases/redis.yaml`
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7
+          ports:
+            - containerPort: 6379
+          volumeMounts:
+            - name: redis-storage
+              mountPath: /data
+      volumes:
+        - name: redis-storage
+          persistentVolumeClaim:
+            claimName: redis-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+```
+
+### Apply all three databases together
+
+Since you already have PostgreSQL and are creating MySQL too:
+
+```bash
+cd /home/devops/nexcart
+
+kubectl apply -f kubernetes/databases/postgres.yaml
+kubectl apply -f kubernetes/databases/mysql.yaml
+kubectl apply -f kubernetes/databases/mongodb.yaml
+kubectl apply -f kubernetes/databases/redis.yaml
+```
+
+Then check everything together:
+
+```bash
+kubectl get pods
+kubectl get svc
+kubectl get pvc
+```
+
+You should eventually have:
+
+```text
+postgres    Running
+mysql       Running
+mongodb     Running
+redis       Running
+```
+
+and:
+
+```text
+postgres    5432
+mysql       3306
+mongodb     27017
+redis       6379
+```
+
+**Don't worry if one initially shows `ContainerCreating`**—database images may take some time to download.
+
+Send me the output of:
+
+```bash
+kubectl get pods
+kubectl get svc
+kubectl get pvc
+```
+
+Then we'll move directly to **backend services**, where the interesting Kubernetes work starts.
