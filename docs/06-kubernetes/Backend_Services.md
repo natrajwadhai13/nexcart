@@ -332,3 +332,118 @@ Send me the output. Then we'll build the images.
 One small verification
 
 docker exec nexcart-control-plane crictl images | grep nexcart
+
+
+=============================
+
+Great! 🎯 **All 6 backend services are running.**
+
+Now we need to access them. Because you're using **kind inside the Ubuntu VM**, the Services are currently `ClusterIP`, so they are accessible **inside Kubernetes**, but not directly from your Windows browser.
+
+## Step 5.9 — Test services from inside Kubernetes
+
+First check:
+
+```bash
+kubectl get svc
+```
+
+You should have:
+
+```text
+api-gateway            8080
+notification-service   8085
+order-service          8083
+payment-service        8084
+product-service        8082
+user-service           8081
+```
+
+### Test User Service
+
+Run:
+
+```bash
+kubectl run curl-test --rm -it --image=curlimages/curl -- sh
+```
+
+Inside the temporary container:
+
+```bash
+curl http://user-service:8081/actuator/health
+```
+
+Expected:
+
+```json
+{"status":"UP"}
+```
+
+Then:
+
+```bash
+curl http://product-service:8082/health
+```
+
+Expected something like:
+
+```json
+{
+  "service": "product-service",
+  "status": "UP",
+  "database": "UP"
+}
+```
+
+Exit:
+
+```bash
+exit
+```
+
+---
+
+# But how do we open NexCart in browser?
+
+We haven't deployed the **Frontend** yet.
+
+Our final local architecture will be:
+
+```text
+Windows Browser
+      ↓
+Ingress
+      ↓
+Frontend
+      ↓
+API Gateway
+      ↓
+┌───────────────┬───────────────┐
+↓               ↓               ↓
+User          Product          Order
+↓               ↓               ↓
+Postgres       MySQL          Postgres
+
+Payment → MongoDB
+Notification → Redis
+```
+
+So the next step is:
+
+### **Step 5.10 — Frontend Deployment + Ingress**
+
+We'll deploy:
+
+```text
+frontend
+   ↓
+nginx
+   ↓
+Ingress
+   ↓
+Windows Browser
+```
+
+and then you'll be able to access NexCart from your Windows browser.
+
+**For now, run the curl test above.** This verifies that Kubernetes Service DNS and database connectivity are actually working before we expose the application externally.
