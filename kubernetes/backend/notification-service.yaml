@@ -20,9 +20,16 @@ spec:
             - containerPort: 8085
           env:
             - name: REDIS_HOST
-              value: "redis"
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_HOST
+
             - name: REDIS_PORT
-              value: "6379"
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_PORT
 
 ---
 apiVersion: v1

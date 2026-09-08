@@ -460,3 +460,56 @@ kubectl get secrets
 ```
 
 Send that output. We'll then update the three services safely and verify them before moving to **Step 5.12 — Health Checks + Resource Requests/Limits**.
+
+============================
+
+
+Perfect. ✅ **ConfigMap + Secret successfully created**, and User, Order, Product deployments are updated.
+
+Now verify that the pods restarted and are using the new configuration.
+
+### Step 5.11 — Verify
+
+Run:
+
+```bash
+kubectl get pods
+```
+
+Then check the environment variables inside each pod:
+
+```bash
+kubectl exec deployment/user-service -- printenv | grep -E 'POSTGRES|JAVA_TOOL'
+```
+
+```bash
+kubectl exec deployment/order-service -- printenv | grep -E 'POSTGRES|JAVA_TOOL'
+```
+
+```bash
+kubectl exec deployment/product-service -- printenv | grep -E 'MYSQL'
+```
+
+For Product Service, you should see values coming from ConfigMap/Secret, for example:
+
+```text
+DB_HOST=mysql
+DB_PORT=3306
+DB_NAME=nexcart
+DB_USER=nexcart
+```
+
+**Don't print passwords** in the terminal.
+
+Finally verify application health:
+
+```bash
+kubectl get pods
+kubectl logs deployment/user-service --tail=20
+kubectl logs deployment/order-service --tail=20
+kubectl logs deployment/product-service --tail=20
+```
+
+If all three are `Running` and logs show no configuration/database errors, **Step 5.11 is complete**.
+
+Then we'll update the remaining **Payment, Notification and API Gateway** deployments to use ConfigMap/Secret.
