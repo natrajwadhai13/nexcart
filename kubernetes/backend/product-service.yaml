@@ -21,16 +21,36 @@ spec:
           env:
             - name: PORT
               value: "8082"
+
             - name: DB_HOST
-              value: "mysql"
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_HOST
+
             - name: DB_PORT
-              value: "3306"
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_PORT
+
             - name: DB_USER
-              value: "nexcart"
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MYSQL_USERNAME
+
             - name: DB_PASSWORD
-              value: "nexcart123"
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MYSQL_PASSWORD
+
             - name: DB_NAME
-              value: "nexcart"
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_DB
 
 ---
 apiVersion: v1

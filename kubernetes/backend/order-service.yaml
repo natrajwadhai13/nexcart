@@ -21,12 +21,21 @@ spec:
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-Duser.timezone=UTC"
+
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres:5432/nexcart?options=-c%20TimeZone%3DUTC"
+
             - name: SPRING_DATASOURCE_USERNAME
-              value: "nexcart"
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: POSTGRES_USERNAME
+
             - name: SPRING_DATASOURCE_PASSWORD
-              value: "nexcart123"
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: POSTGRES_PASSWORD
 
 ---
 apiVersion: v1
