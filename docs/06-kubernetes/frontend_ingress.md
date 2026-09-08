@@ -1802,3 +1802,55 @@ git push origin develop
 ```
 
 **Note:** Maine notes mein aaj ke actual implementation aur troubleshooting ko preserve kiya hai—especially `localhost` vs Kubernetes Service DNS, Ubuntu Nginx `:80` conflict, kind image loading, PVCs, Ingress aur `kubectl port-forward`. Ye baad mein interview explanation ke liye bhi useful rahega.
+
+
+==============================
+
+Yes — if you mean **allow your Windows laptop to access the Kubernetes services running on the Ubuntu VM**, we used the VM IP:
+
+```text
+192.168.16.131
+```
+
+For the current Ingress, run this on **Ubuntu**:
+
+```bash
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8088:80 --address=0.0.0.0
+```
+
+Keep this terminal **running**.
+
+Then from your Windows laptop/browser:
+
+```text
+http://192.168.16.131:8088
+```
+
+### If you mean "allow all ports/access" from laptop
+
+For the Ubuntu firewall, check first:
+
+```bash
+sudo ufw status
+```
+
+If UFW is active and you want to allow access from your laptop/network:
+
+```bash
+sudo ufw allow from 192.168.16.0/24
+```
+
+Or, for your current port-forward specifically:
+
+```bash
+sudo ufw allow 8088/tcp
+```
+
+**For our NexCart lab, use the `8088` port-forward approach.** Don't open all ports unnecessarily.
+
+If you forgot the exact command we used before, this is the key one:
+
+```bash
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8088:80 --address=0.0.0.0
+```
+

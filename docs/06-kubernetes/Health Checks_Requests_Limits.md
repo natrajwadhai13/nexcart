@@ -500,3 +500,11 @@ We'll use these concepts later when we configure **HPA + Prometheus**, so the re
 
 ==============================================
 
+| Command                                              | Purpose                                               |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| `kubectl get pods`                                   | Pods ki current condition dekhna                      |
+| `kubectl rollout status deployment/product-service`  | **Deployment ka rollout complete hua ya nahi** dekhna |
+| `kubectl rollout history deployment/product-service` | Deployment ke previous versions/history dekhna        |
+| `kubectl rollout undo deployment/product-service`    | Previous version par rollback karna                   |
+
+
