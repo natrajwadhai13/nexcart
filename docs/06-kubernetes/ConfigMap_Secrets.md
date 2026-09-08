@@ -513,3 +513,227 @@ kubectl logs deployment/product-service --tail=20
 If all three are `Running` and logs show no configuration/database errors, **Step 5.11 is complete**.
 
 Then we'll update the remaining **Payment, Notification and API Gateway** deployments to use ConfigMap/Secret.
+
+============================
+
+Yes. For **Notification Service**, your existing application expects:
+
+```text
+REDIS_HOST
+REDIS_PORT
+```
+
+So we will take both from the **ConfigMap**.
+
+Open:
+
+```text
+kubernetes/backend/notification-service.yaml
+```
+
+Use this complete file:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: notification-service
+          image: nexcart/notification-service:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+          env:
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_HOST
+
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_PORT
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 8085
+      targetPort: 8085
+```
+
+### Apply
+
+```bash
+kubectl apply -f kubernetes/backend/notification-service.yaml
+```
+
+Then:
+
+```bash
+kubectl rollout status deployment/notification-service
+```
+
+Check:
+
+```bash
+kubectl get pod -l app=notification-service
+```
+
+Expected:
+
+```text
+notification-service-xxxxx   1/1   Running
+```
+
+Then verify logs:
+
+```bash
+kubectl logs deployment/notification-service --tail=30
+```
+
+### Verify environment
+
+```bash
+kubectl exec deployment/notification-service -- printenv | grep REDIS
+```
+
+Expected:
+
+```text
+REDIS_HOST=redis
+REDIS_PORT=6379
+```
+
+**Notification Service is now using ConfigMap correctly.** ✅
+
+Next is **API Gateway**, which only needs `USER_SERVICE_URL` from ConfigMap.
+=================================================
+
+## Step 5.11 — API Gateway
+
+Now update:
+
+```text
+kubernetes/backend/api-gateway.yaml
+```
+
+Use this:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: nexcart/api-gateway:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+
+            - name: USER_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: USER_SERVICE_URL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+```
+
+Apply:
+
+```bash
+kubectl apply -f kubernetes/backend/api-gateway.yaml
+```
+
+Check rollout:
+
+```bash
+kubectl rollout status deployment/api-gateway
+```
+
+Check pod:
+
+```bash
+kubectl get pod -l app=api-gateway
+```
+
+Verify ConfigMap value:
+
+```bash
+kubectl exec deployment/api-gateway -- printenv | grep USER_SERVICE
+```
+
+Expected:
+
+```text
+USER_SERVICE_URL=http://user-service:8081
+```
+
+Then check health:
+
+```bash
+kubectl exec deployment/api-gateway -- wget -qO- http://localhost:8080/health
+```
+
+Expected:
+
+```json
+{"service":"api-gateway","status":"UP"}
+```
+
+### Step 5.11 final verification
+
+Run:
+
+```bash
+kubectl get pods
+kubectl get configmap nexcart-config
+kubectl get secret nexcart-secrets
+```
+
+All **7 application services** should be `1/1 Running`.
+
+Once this is successful, **Step 5.11 ConfigMap + Secrets is complete**.
+
+Then we move directly to **Step 5.12 — Health Checks + Resource Requests/Limits**.
