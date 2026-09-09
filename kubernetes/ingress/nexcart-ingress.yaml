@@ -22,3 +22,11 @@ spec:
                 name: api-gateway
                 port:
                   number: 8080
+
+          - path: /api/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-service
+                port:
+                  number: 8082
