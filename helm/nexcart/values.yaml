@@ -71,3 +71,5 @@ ingress:
 # enabled: true
   enabled: false
   className: nginx
+
+releaseNote: "helm-upgrade-test-1"

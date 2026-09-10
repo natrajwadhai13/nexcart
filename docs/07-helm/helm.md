@@ -1630,3 +1630,459 @@ helm install nexcart-helm . -n nexcart-helm
 =========================
 
 
+Excellent. ✅ **Payment Service is now completely healthy.**
+
+Current Helm namespace:
+
+```text
+nexc art-helm
+```
+
+All **11 Pods are Running and Ready**:
+
+```text
+api-gateway             1/1 Running ✅
+frontend                1/1 Running ✅
+mongodb                 1/1 Running ✅
+mysql                   1/1 Running ✅
+notification-service    1/1 Running ✅
+order-service           1/1 Running ✅
+payment-service         1/1 Running ✅
+postgres                1/1 Running ✅
+product-service         1/1 Running ✅
+redis                   1/1 Running ✅
+user-service            1/1 Running ✅
+```
+
+The Payment Service is also successfully answering:
+
+```text
+GET /health → 200 OK
+```
+
+So the issue is resolved.
+
+## Helm Phase — Current Status
+
+We've now demonstrated:
+
+```text
+Helm Chart
+   ↓
+helm lint              ✅
+   ↓
+helm template          ✅
+   ↓
+11 Deployments         ✅
+11 Services            ✅
+4 PVCs                 ✅
+ConfigMap              ✅
+Secret                 ✅
+Ingress template       ✅
+   ↓
+helm install           ✅
+   ↓
+Pod troubleshooting    ✅
+   ↓
+helm upgrade           ✅
+   ↓
+All services healthy   ✅
+```
+
+### One thing still important for Helm interviews
+
+We should now demonstrate:
+
+**1. Helm upgrade**
+
+Change a harmless value such as a replica count or image tag, then:
+
+```bash
+helm upgrade nexcart-helm . -n nexcart-helm
+```
+
+**2. Helm history**
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+**3. Helm rollback**
+
+```bash
+helm rollback nexcart-helm 1 -n nexcart-helm
+```
+
+**4. Verify**
+
+```bash
+helm list -n nexcart-helm
+kubectl get pods -n nexcart-helm
+```
+
+Then we'll have a proper **Helm upgrade/rollback scenario**, which is much more valuable for your DevOps interview than just `helm install`.
+
+### After Helm
+
+Once upgrade + rollback are verified, we'll move to:
+
+**Phase 7 — Security**
+
+```text
+SonarQube
+Gitleaks
+OWASP Dependency Check
+Trivy
+OWASP ZAP
+Nexus Repository
+Fortify
+```
+
+Then:
+
+```text
+Phase 8 → Observability
+Phase 9 → Terraform
+Phase 10 → Azure AKS
+Phase 11 → Key Vault + Identity
+Phase 12 → Production GitLab CI/CD
+Phase 13 → Argo CD / GitOps
+```
+
+**Next immediate step: Helm upgrade → history → rollback.**
+
+
+=========================================
+
+Yes. We’ll complete the **Helm upgrade → history → rollback** workflow safely.
+
+One important point: your **revision 1 had the old Payment Service `1.0` issue**, while the current release with Payment `1.1` is healthy. So we should **not rollback directly to revision 1**.
+
+## Step 1 — Check current Helm history
+
+Run:
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+You should see something similar to:
+
+```text
+REVISION    STATUS
+1           superseded
+2           deployed
+```
+
+If revision `2` is your current healthy release, we'll create **revision 3** with a harmless change and then rollback to revision 2.
+
+---
+
+# Step 2 — Create a harmless Helm change
+
+Open:
+
+```text
+helm/nexcart/values.yaml
+```
+
+Add this at the bottom:
+
+```yaml
+releaseNote: "helm-upgrade-test-1"
+```
+
+So the end of your file becomes:
+
+```yaml
+ingress:
+  enabled: false
+  className: nginx
+
+releaseNote: "helm-upgrade-test-1"
+```
+
+Now open:
+
+```text
+helm/nexcart/templates/api-gateway.yaml
+```
+
+Find the Deployment metadata:
+
+```yaml
+metadata:
+  name: api-gateway
+```
+
+Change it to:
+
+```yaml
+metadata:
+  name: api-gateway
+  annotations:
+    nexcart.devops/release-note: "{{ .Values.releaseNote }}"
+```
+
+So this is only a **Deployment annotation**. It doesn't change application behavior.
+
+---
+
+# Step 3 — Validate Helm chart
+
+From:
+
+```bash
+cd /home/devops/nexcart/helm/nexcart
+```
+
+Run:
+
+```bash
+helm lint .
+```
+
+Expected:
+
+```text
+1 chart(s) linted, 0 chart(s) failed
+```
+
+Then:
+
+```bash
+helm template nexcart-helm . > rendered.yaml
+```
+
+Verify the annotation:
+
+```bash
+grep -A3 "release-note" rendered.yaml
+```
+
+You should see:
+
+```yaml
+nexc art.devops/release-note: "helm-upgrade-test-1"
+```
+
+Depending on the exact output formatting, the important part is:
+
+```text
+helm-upgrade-test-1
+```
+
+---
+
+# Step 4 — Helm Upgrade
+
+Now perform the actual upgrade:
+
+```bash
+helm upgrade nexcart-helm . -n nexcart-helm
+```
+
+Expected:
+
+```text
+Release "nexc art-helm" has been upgraded. Happy Helming!
+NAME: nexc art-helm
+NAMESPACE: nexc art-helm
+STATUS: deployed
+REVISION: 3
+```
+
+Your revision should now become **3**.
+
+Check:
+
+```bash
+helm list -n nexcart-helm
+```
+
+Expected:
+
+```text
+NAME            NAMESPACE       REVISION    STATUS
+nexc art-helm   nexc art-helm   3           deployed
+```
+
+---
+
+# Step 5 — Check Helm History
+
+Run:
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+Expected conceptually:
+
+```text
+REVISION    STATUS
+1           superseded
+2           superseded
+3           deployed
+```
+
+This is important for the interview.
+
+You can explain:
+
+> "Helm maintains release history for every install and upgrade. Each successful upgrade creates a new revision, which allows us to rollback to a previous known-good release."
+
+---
+
+# Step 6 — Verify application before rollback
+
+Make sure everything is healthy:
+
+```bash
+kubectl get pods -n nexcart-helm
+```
+
+You should have:
+
+```text
+api-gateway             1/1 Running
+frontend                1/1 Running
+mongodb                 1/1 Running
+mysql                   1/1 Running
+notification-service    1/1 Running
+order-service           1/1 Running
+payment-service         1/1 Running
+postgres                1/1 Running
+product-service         1/1 Running
+redis                   1/1 Running
+user-service            1/1 Running
+```
+
+Also verify the important Payment Service:
+
+```bash
+kubectl logs -n nexcart-helm deployment/payment-service --tail=10
+```
+
+You should see successful health checks such as:
+
+```text
+GET /health HTTP/1.1" 200 OK
+```
+
+---
+
+# Step 7 — Rollback to revision 2
+
+Now we intentionally rollback the harmless revision 3.
+
+```bash
+helm rollback nexcart-helm 2 -n nexcart-helm
+```
+
+Expected:
+
+```text
+Rollback was a success! Happy Helming!
+```
+
+**Important:** Helm will create a **new revision**, rather than deleting history.
+
+So history will become approximately:
+
+```text
+REVISION    STATUS
+1           superseded
+2           superseded
+3           superseded
+4           deployed
+```
+
+Revision 4 represents the rollback operation, with the configuration restored from revision 2.
+
+---
+
+# Step 8 — Verify rollback
+
+Run:
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+Then:
+
+```bash
+helm list -n nexcart-helm
+```
+
+And:
+
+```bash
+kubectl get pods -n nexcart-helm
+```
+
+All pods should return to:
+
+```text
+1/1 Running
+```
+
+Especially:
+
+```bash
+kubectl get pod -n nexcart-helm -l app=payment-service
+```
+
+Then:
+
+```bash
+kubectl logs -n nexcart-helm deployment/payment-service --tail=10
+```
+
+Confirm:
+
+```text
+200 OK
+```
+
+---
+
+## What we have demonstrated
+
+```text
+Helm Install
+     │
+     ▼
+Revision 1
+     │
+     ▼
+Payment fix
+     │
+     ▼
+Revision 2  ← Known good
+     │
+     ▼
+Harmless Helm Upgrade
+     │
+     ▼
+Revision 3
+     │
+     ▼
+helm rollback → Revision 2
+     │
+     ▼
+Revision 4  ← Restored known-good configuration
+```
+
+### Interview explanation
+
+> "In NexCart, I use Helm to package and manage Kubernetes deployments. Every Helm upgrade creates a new release revision. Before making changes, I validate the chart using `helm lint` and `helm template`. If an upgrade introduces an issue, I use `helm history` to identify the last known-good revision and `helm rollback` to restore it. Helm preserves the release history, so the rollback itself creates a new revision."
+
+**Start with Step 1 only for now:**
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+Paste the output here. Then we'll use your **actual revision numbers** rather than assuming them.
