@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api-gateway
-annotations:
+  annotations:
     nexcart.devops/release-note: "{{ .Values.releaseNote }}"
 spec:
   replicas: 1
