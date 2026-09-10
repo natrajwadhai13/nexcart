@@ -68,5 +68,6 @@ services:
     port: 80
 
 ingress:
-  enabled: true
+# enabled: true
+  enabled: false
   className: nginx

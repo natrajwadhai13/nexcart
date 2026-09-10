@@ -818,3 +818,626 @@ helm rollback
 ```
 
 That will complete the core **Helm phase**.
+
+
+=========================================
+
+Great. I checked the **actual Kubernetes ZIP** and will preserve your existing configuration. The six files contain the exact ports, probes, resources, environment variables, and Ingress routes currently used by your working deployment. 
+
+Now let's complete Helm **in one batch**.
+
+## 6.13 Create the remaining Helm templates
+
+You are currently here:
+
+```bash
+cd /home/devops/nexcart/helm/nexcart
+```
+
+### 1. `order-service.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: "{{ .Values.images.orderService.repository }}:{{ .Values.images.orderService.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Duser.timezone=UTC"
+
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://postgres:5432/nexcart?options=-c%20TimeZone%3DUTC"
+
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: POSTGRES_USERNAME
+
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: POSTGRES_PASSWORD
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+spec:
+  selector:
+    app: order-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+```
+
+---
+
+### 2. `payment-service.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment-service
+          image: "{{ .Values.images.paymentService.repository }}:{{ .Values.images.paymentService.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8084
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8084
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8084
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          env:
+            - name: MONGODB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MONGODB_HOST
+
+            - name: MONGODB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MONGODB_PORT
+
+            - name: MONGODB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MONGODB_USERNAME
+
+            - name: MONGODB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MONGODB_PASSWORD
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+spec:
+  selector:
+    app: payment-service
+  ports:
+    - port: 8084
+      targetPort: 8084
+```
+
+---
+
+### 3. `notification-service.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: notification-service
+          image: "{{ .Values.images.notificationService.repository }}:{{ .Values.images.notificationService.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          env:
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_HOST
+
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: REDIS_PORT
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 8085
+      targetPort: 8085
+```
+
+---
+
+### 4. `api-gateway.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: "{{ .Values.images.apiGateway.repository }}:{{ .Values.images.apiGateway.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          env:
+            - name: PORT
+              value: "8080"
+
+            - name: USER_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: USER_SERVICE_URL
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+```
+
+---
+
+### 5. `frontend.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.images.frontend.repository }}:{{ .Values.images.frontend.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+```
+
+---
+
+### 6. `ingress.yaml`
+
+This preserves the Ingress you are currently using, including `/api/products`. 
+
+```yaml
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nexcart-ingress
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+
+          - path: /api/users
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080
+
+          - path: /api/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-service
+                port:
+                  number: 8082
+{{- end }}
+```
+
+---
+
+# 6.14 Fix Product Service values
+
+Make sure your existing:
+
+```text
+helm/nexcart/templates/product-service.yaml
+```
+
+uses:
+
+```yaml
+image: "{{ .Values.images.productService.repository }}:{{ .Values.images.productService.tag }}"
+```
+
+and **not**:
+
+```yaml
+image: nexcart/product-service:1.0
+```
+
+Same principle applies to User Service.
+
+---
+
+# 6.15 Validate the complete chart
+
+Now run:
+
+```bash
+cd /home/devops/nexcart/helm/nexcart
+```
+
+Then:
+
+```bash
+helm lint .
+```
+
+Expected:
+
+```text
+1 chart(s) linted, 0 chart(s) failed
+```
+
+Then:
+
+```bash
+helm template nexcart .
+```
+
+And save it:
+
+```bash
+helm template nexcart . > rendered.yaml
+```
+
+Now check all application components:
+
+```bash
+grep -E 'name: (postgres|mysql|mongodb|redis|user-service|product-service|order-service|payment-service|notification-service|api-gateway|frontend)' rendered.yaml
+```
+
+### We want to see all of these
+
+```text
+postgres
+mysql
+mongodb
+redis
+user-service
+product-service
+order-service
+payment-service
+notification-service
+api-gateway
+frontend
+```
+
+Then verify the number of Deployments:
+
+```bash
+grep -c '^kind: Deployment' rendered.yaml
+```
+
+Expected:
+
+```text
+11
+```
+
+And Services:
+
+```bash
+grep -c '^kind: Service' rendered.yaml
+```
+
+Expected:
+
+```text
+11
+```
+
+Plus the PVCs, ConfigMap, Secret and Ingress.
+
+---
+
+## ⚠️ Don't run `helm install` yet
+
+First run these **three commands**:
+
+```bash
+helm lint .
+```
+
+```bash
+helm template nexcart . > rendered.yaml
+```
+
+```bash
+grep -c '^kind: Deployment' rendered.yaml
+```
+
+Send me the output.
+
+If we get **11 Deployments**, we'll move to the important part: **installing the Helm release without destroying your currently working Kubernetes deployment**, then verify the complete application.
+
+========================================
+
+Perfect. ✅ **Helm chart is fully rendered correctly.**
+
+Your validation now confirms:
+
+```text
+Deployments:          11 ✅
+Services:             11 ✅
+PersistentVolumeClaims: 4 ✅
+ConfigMap:             1 ✅
+Secret:                1 ✅
+Ingress:               1 ✅
+```
+
+And `helm lint` passed.
+
+So **Phase 6 Helm — chart creation and validation is complete.**
+
+## 6.17 — Install the Helm release
+
+⚠️ Your existing Kubernetes resources already have the same names (`postgres`, `mysql`, `user-service`, etc.). Therefore **do not run `helm install nexcart .` into the existing `nexcart` namespace yet**. Helm will encounter resources that already exist and aren't owned by the new release.
+
+For a safe Helm test, create a **separate namespace**:
+
+```bash
+kubectl create namespace nexcart-helm
+```
+
+Then install:
+
+```bash
+helm install nexcart-helm . -n nexcart-helm
+```
+
+Check:
+
+```bash
+helm list -A
+```
+
+Then:
+
+```bash
+kubectl get pods -n nexcart-helm
+```
+
+And:
+
+```bash
+kubectl get svc -n nexcart-helm
+```
+
+### One important point
+
+Your Helm chart currently contains the **local database data definitions**, but the new Helm release will create **new PostgreSQL/MySQL/MongoDB/Redis PVCs** in `nexc art-helm`.
+
+Therefore, this Helm test is primarily to prove:
+
+> **Helm can install the entire NexCart Kubernetes stack independently.**
+
+Your original working `nexc art` namespace remains untouched.
+
+Run these commands:
+
+```bash
+kubectl create namespace nexcart-helm
+helm install nexcart-helm . -n nexcart-helm
+helm list -A
+```
+
+Then send me the output. We'll handle any installation issue before proceeding to **Helm upgrade → rollback → uninstall**, which is important for the interview demonstration.
