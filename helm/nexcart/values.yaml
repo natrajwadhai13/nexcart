@@ -15,7 +15,7 @@ images:
 
   paymentService:
     repository: nexcart/payment-service
-    tag: "1.0"
+    tag: "1.1"
 
   notificationService:
     repository: nexcart/notification-service
