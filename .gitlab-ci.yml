@@ -1,6 +1,7 @@
 stages:
   - validate
   - test
+  - security
   - build
 
 # =========================
@@ -95,6 +96,18 @@ frontend-build:
     - cd application/frontend
     - npm ci
     - npm run build
+
+# =========================
+# security
+# =========================
+
+gitleaks:
+  stage: security
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+  script:
+    - gitleaks detect --source . --verbose --redact
 
 # =========================
 # Basic Build

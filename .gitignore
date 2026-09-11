@@ -75,3 +75,12 @@ docker/volumes/
 nexcart-images.tar
 
 nexcart-images.tar
+
+=======================
+
+# Helm generated files
+helm/**/rendered.yaml
+
+# SSH keys
+nexcart
+nexcart.pub

@@ -2086,3 +2086,223 @@ helm history nexcart-helm -n nexcart-helm
 ```
 
 Paste the output here. Then we'll use your **actual revision numbers** rather than assuming them.
+
+==============================
+
+Perfect. This history is clear.
+
+Your revisions are:
+
+| Revision | Status       | Meaning                                                     |
+| -------: | ------------ | ----------------------------------------------------------- |
+|        1 | superseded   | Initial Helm install — Payment `1.0` issue                  |
+|        2 | superseded   | **Last known-good release** — Payment `1.1` fix             |
+|        3 | failed       | Upgrade failed because of incorrect `annotations` placement |
+|        4 | **deployed** | Current successful upgrade                                  |
+
+So **revision 2 is the rollback target**.
+
+### Step 1 — Rollback to revision 2
+
+Run:
+
+```bash
+helm rollback nexcart-helm 2 -n nexcart-helm
+```
+
+Expected:
+
+```text
+Rollback was a success! Happy Helming!
+```
+
+It should create a **new revision**, most likely revision 5.
+
+### Step 2 — Check history
+
+```bash
+helm history nexcart-helm -n nexcart-helm
+```
+
+You should see approximately:
+
+```text
+1   superseded
+2   superseded
+3   failed
+4   superseded
+5   deployed
+```
+
+Notice an important Helm concept:
+
+> Rollback does **not** delete revision 4. Helm creates a new revision containing the configuration from revision 2.
+
+### Step 3 — Verify workloads
+
+```bash
+kubectl get pods -n nexcart-helm
+```
+
+All NexCart pods should ideally be:
+
+```text
+1/1 Running
+```
+
+Especially verify Payment:
+
+```bash
+kubectl get pod -n nexcart-helm -l app=payment-service
+```
+
+and:
+
+```bash
+kubectl logs -n nexcart-helm deployment/payment-service --tail=10
+```
+
+You should see successful:
+
+```text
+GET /health ... 200 OK
+```
+
+### Step 4 — Verify Helm release
+
+```bash
+helm list -n nexcart-helm
+```
+
+Expected:
+
+```text
+STATUS    deployed
+REVISION  5
+```
+
+This completes the important Helm lifecycle:
+
+```text
+helm install
+      ↓
+revision 1
+      ↓
+helm upgrade
+      ↓
+revision 2
+      ↓
+failed upgrade
+      ↓
+revision 3 = failed
+      ↓
+successful upgrade
+      ↓
+revision 4
+      ↓
+helm rollback revision 2
+      ↓
+revision 5 = restored known-good state
+```
+
+**Run only this now:**
+
+```bash
+helm rollback nexcart-helm 2 -n nexcart-helm
+```
+
+Then paste the output.
+
+========================
+
+"In my NexCart project, I use Helm for Kubernetes package and release management. Helm maintains release revisions, which gives us versioning and rollback capability. During one upgrade, revision 3 failed because of an invalid Kubernetes Deployment structure. I corrected the Helm template and successfully upgraded to revision 4. I then demonstrated rollback by reverting to revision 2, which was our previous known-good release. Helm created revision 5 for the rollback, and I verified that all 11 workloads were running and the Payment Service health endpoint returned HTTP 200."
+
+==========================
+
+Excellent. **Helm upgrade and rollback are now successfully completed.** ✅
+
+Your final state is exactly what we wanted:
+
+```text
+Revision 5 → deployed
+Rollback to revision 2
+```
+
+And the workloads are healthy:
+
+```text
+11/11 Pods → 1/1 Running
+```
+
+Payment Service is also healthy:
+
+```text
+GET /health → 200 OK
+```
+
+### What happened
+
+Your Helm history now demonstrates a realistic production scenario:
+
+```text
+Revision 1  → Initial install
+     ↓
+Revision 2  → Payment Service fix / known-good
+     ↓
+Revision 3  → Failed upgrade
+     ↓
+Revision 4  → Successful upgrade
+     ↓
+Revision 5  → Rollback to revision 2
+```
+
+Notice that **revision 3 remains in history even though it failed**, and rollback didn't delete revisions 3 or 4. Helm created **revision 5** containing the configuration from revision 2.
+
+### Interview explanation
+
+You can explain it like this:
+
+> "In my NexCart project, I use Helm for Kubernetes package and release management. Helm maintains release revisions, which gives us versioning and rollback capability. During one upgrade, revision 3 failed because of an invalid Kubernetes Deployment structure. I corrected the Helm template and successfully upgraded to revision 4. I then demonstrated rollback by reverting to revision 2, which was our previous known-good release. Helm created revision 5 for the rollback, and I verified that all 11 workloads were running and the Payment Service health endpoint returned HTTP 200."
+
+### Phase 6 status
+
+**Helm core workflow: COMPLETE ✅**
+
+Covered:
+
+* Helm Chart
+* `Chart.yaml`
+* `values.yaml`
+* Helm templates
+* ConfigMap/Secret templating
+* Kubernetes Deployments
+* Services
+* PVCs
+* Ingress templating
+* `helm lint`
+* `helm template`
+* `helm install`
+* `helm upgrade`
+* `helm history`
+* Failed release troubleshooting
+* `helm rollback`
+* Release revision management
+* Post-rollback verification
+
+**Next major phase: Phase 7 — Security**
+
+We'll move into:
+
+```text
+NexCart
+  │
+  ├── SonarQube / SAST
+  ├── OWASP Dependency-Check
+  ├── Gitleaks
+  ├── Trivy
+  ├── OWASP ZAP
+  ├── Nexus Repository
+  └── Fortify (enterprise/optional)
+```
+
+And importantly, we'll build these into the **DevOps pipeline**, rather than spending more time on application features.
