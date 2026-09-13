@@ -142,3 +142,5 @@ Security
 **Ek issue:** tumhara SonarQube server intentionally OFF hai, isliye Sonar job fail ho sakta hai. Baaki security jobs independently execute ho sakte hain depending on pipeline stage/job behavior.
 
 Ab code add karke pipeline run karo. **ZAP job ka output bhejna.**
+
+--
