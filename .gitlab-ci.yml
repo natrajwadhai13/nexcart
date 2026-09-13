@@ -288,7 +288,7 @@ zap-dast:
     - sleep 10
 
     - mkdir -p zap-reports
-
+    - chmod 777 zap-reports
     - docker run --rm
       -v "$(pwd)/zap-reports:/zap/wrk:rw"
       ghcr.io/zaproxy/zaproxy:stable
