@@ -667,3 +667,619 @@ and:
 +  script:
 +    - gitleaks detect --source . --verbose --redact
 ```
+=====================================================
+
+Great. ✅ **Phase 7.1 — Gitleaks is complete.**
+
+You have now demonstrated both sides:
+
+```text
+Local Development
+      ↓
+Gitleaks scan
+      ↓
+37 commits scanned
+      ↓
+No leaks
+```
+
+and:
+
+```text
+GitLab
+   ↓
+GitLab CI/CD
+   ↓
+Security stage
+   ↓
+Gitleaks
+   ↓
+PASSED ✅
+```
+
+### Phase 7 progress
+
+| Security area              | Status     |
+| -------------------------- | ---------- |
+| Gitleaks — Secret Scanning | ✅ Complete |
+| SonarQube — SAST           | ⏭️ Next    |
+| OWASP Dependency-Check     | Pending    |
+| Trivy — Container Scan     | Pending    |
+| OWASP ZAP — DAST           | Pending    |
+| Kubernetes Security        | Pending    |
+| Azure Key Vault            | Later      |
+
+## Next: 7.2 SonarQube
+
+We'll integrate **SonarQube into GitLab CI/CD** and scan the NexCart source code for:
+
+* Bugs
+* Vulnerabilities
+* Code smells
+* Security hotspots
+* Maintainability issues
+* Code coverage where tests support it
+
+The important DevOps flow will be:
+
+```text
+GitLab
+   ↓
+GitLab CI
+   ↓
+Test
+   ↓
+SonarQube
+   ↓
+Quality Gate
+   ↓
+Build
+```
+
+We'll first run SonarQube locally in your Ubuntu VM using Docker, then connect the GitLab pipeline to it.
+
+**Next task: install/run SonarQube on the Ubuntu VM.**
+==========================================
+Phase 7 progress
+
+
+| Security area              | Status     |
+| -------------------------- | ---------- |
+| Gitleaks — Secret Scanning | ✅ Complete |
+| SonarQube — SAST           | ⏭️ Next    |
+| OWASP Dependency-Check     | Pending    |
+| Trivy — Container Scan     | Pending    |
+| OWASP ZAP — DAST           | Pending    |
+| Kubernetes Security        | Pending    |
+| Azure Key Vault            | Later      |
+
+
+==========================================
+
+Your VM has **6.7 GiB RAM**, with about **2.4 GiB available** right now. That's workable for a short lab, but we should avoid running unnecessary containers while SonarQube is active.
+
+Also, there is currently **no SonarQube container**.
+
+We'll use Docker Compose with **SonarQube + PostgreSQL** and persistent volumes.
+
+### Step 1 — Create SonarQube lab directory
+
+Run on Ubuntu:
+
+```bash
+mkdir -p /home/devops/sonarqube
+cd /home/devops/sonarqube
+```
+
+Create the Compose file from VS Code at:
+
+```text
+/home/devops/sonarqube/docker-compose.yml
+```
+
+Use this complete file:
+
+```yaml
+services:
+
+  sonarqube-db:
+    image: postgres:17
+    container_name: sonarqube-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar123
+      POSTGRES_DB: sonarqube
+    volumes:
+      - sonarqube_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  sonarqube:
+    image: sonarqube:lts-community
+    container_name: sonarqube
+    depends_on:
+      - sonarqube-db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonarqube
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar123
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    restart: unless-stopped
+
+volumes:
+  sonarqube_db_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+```
+
+### Step 2 — Start SonarQube
+
+From Ubuntu:
+
+```bash
+cd /home/devops/sonarqube
+docker compose up -d
+```
+
+Then:
+
+```bash
+docker compose ps
+```
+
+Initially you may see SonarQube as `starting` or `health: starting`. That's normal.
+
+Watch the logs:
+
+```bash
+docker logs -f sonarqube
+```
+
+Wait until SonarQube finishes startup. Exit the log view with:
+
+```text
+Ctrl+C
+```
+
+### Step 3 — Verify port 9000
+
+```bash
+curl -I http://localhost:9000
+```
+
+You should eventually get an HTTP response such as:
+
+```text
+HTTP/1.1 200 OK
+```
+
+or a redirect/normal SonarQube response.
+
+### Step 4 — Access from your Windows laptop
+
+Your Ubuntu VM is:
+
+```text
+192.168.16.131
+```
+
+So open in Windows browser:
+
+```text
+http://192.168.16.131:9000
+```
+
+Default SonarQube login is:
+
+```text
+Username: admin
+Password: admin
+```
+
+SonarQube should then ask you to change the password.
+
+### ⚠️ One important consideration
+
+Your Ubuntu VM is already running the NexCart kind cluster, so memory usage is already significant:
+
+```text
+6.7 GiB total
+4.3 GiB used
+2.4 GiB available
+```
+
+If SonarQube causes memory pressure, **don't increase the VM immediately**. We can temporarily stop unnecessary NexCart containers/workloads while doing the SonarQube exercise.
+
+After SonarQube is confirmed working, we'll do:
+
+```text
+NexCart GitLab
+      ↓
+GitLab CI
+      ↓
+SonarQube Scanner
+      ↓
+SonarQube Server
+      ↓
+Quality Gate
+```
+
+**Run Steps 1–3 first and paste the output of:**
+
+```bash
+docker compose ps
+```
+
+and, if it doesn't become healthy:
+
+```bash
+docker logs sonarqube --tail=50
+```
+================================================
+
+Perfect. ✅ **SonarQube Server is successfully installed and accessible from your Windows laptop.**
+
+You have completed the infrastructure part of **Phase 7.2**:
+
+```text
+Ubuntu VM
+   │
+   ├── Docker
+   │
+   ├── PostgreSQL
+   │       └── SonarQube DB
+   │
+   └── SonarQube
+           │
+           └── :9000
+                ↓
+        Windows Browser
+```
+
+And you've also changed the default `admin` password, which is the correct first-login step.
+
+## Next: Connect NexCart to SonarQube
+
+Now we'll make SonarQube actually scan your project.
+
+Target:
+
+```text
+GitLab
+   ↓
+GitLab CI/CD
+   ↓
+SonarQube Scanner
+   ↓
+SonarQube Server
+   ↓
+Quality Gate
+```
+
+We'll do this in **two steps**:
+
+### 7.2.1 — Run the first SonarQube scan manually
+
+This lets us confirm that:
+
+* SonarQube can analyze NexCart
+* Java code is analyzed
+* Node.js code is analyzed
+* Python code is analyzed
+* results appear in the SonarQube dashboard
+
+### 7.2.2 — Integrate SonarQube into GitLab CI
+
+Then every GitLab push will automatically run:
+
+```text
+Tests
+  ↓
+SonarQube
+  ↓
+Quality Gate
+  ↓
+Build
+```
+
+### Before that: create a NexCart project in SonarQube
+
+Open your SonarQube UI:
+
+```text
+http://192.168.16.131:9000
+```
+
+Go to:
+
+**Projects → Create Project**
+
+Choose **Manually**.
+
+Use:
+
+```text
+Project display name:
+NexCart
+
+Project key:
+nexcart
+```
+
+For the main branch, use:
+
+```text
+develop
+```
+
+Then create the project.
+
+When SonarQube asks **"How do you want to analyze your project?"**, select:
+
+**Locally**
+
+It will show you commands involving a **project token**.
+
+### ⚠️ Don't paste the token here
+
+Create/copy the token in SonarQube, but keep it private.
+
+Once you've created the **NexCart** project and reached the page showing the local analysis instructions, tell me **"project created"**.
+
+Then I'll give you the exact NexCart configuration and scanner commands.
+
+=====================================
+
+Correct. `sonar-scanner` is not installed yet. Since you're using **VS Code for editing and Ubuntu VM for execution**, let's install the scanner on Ubuntu.
+
+Because SonarQube is already running in Docker at `192.168.16.131:9000`, the scanner will run directly on the Ubuntu VM and connect to that server.
+
+## Step 1 — Install SonarScanner
+
+First check Java:
+
+```bash
+java -version
+```
+
+You already have Java 21 available, so that's fine.
+
+Install the scanner package:
+
+```bash
+apt update
+apt install -y unzip wget
+```
+
+Then download the current SonarScanner CLI from the official SonarSource distribution. Because the exact current package version can change, let's query the official download page rather than hard-coding an old version.
+
+[SonarScanner CLI downloads](https://docs.sonarsource.com/sonarqube-server/latest/analyzing-source-code/scanners/sonarscanner/?utm_source=chatgpt.com)
+
+If you prefer the Ubuntu package route, first check:
+
+```bash
+apt-cache policy sonar-scanner
+```
+
+If it shows an available package, we can use that.
+
+### Recommended for your lab
+
+Let's avoid mixing package repositories and manually installed versions. Run these two commands first:
+
+```bash
+apt-cache policy sonar-scanner
+```
+
+and:
+
+```bash
+java -version
+```
+
+Paste the output.
+
+Then I'll give you the exact installation commands for your Ubuntu VM and we'll run the **first NexCart scan**.
+
+===================================
+
+Java 21 is perfect for the scanner. ✅
+
+Let's use the **official SonarScanner CLI** installation rather than relying on Ubuntu's package repository.
+
+[SonarScanner CLI documentation](https://docs.sonarsource.com/sonarqube-server/latest/analyzing-source-code/scanners/sonarscanner/?utm_source=chatgpt.com)
+
+### Step 1 — Download SonarScanner CLI
+
+On Ubuntu:
+
+```bash
+cd /tmp
+wget https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-7.2.0.5079-linux-x64.zip
+```
+
+Then:
+
+```bash
+unzip sonar-scanner-cli-7.2.0.5079-linux-x64.zip
+```
+
+Move it:
+
+```bash
+sudo mv sonar-scanner-7.2.0.5079-linux-x64 /opt/sonar-scanner
+```
+
+### Step 2 — Add it to PATH
+
+```bash
+echo 'export SONAR_SCANNER_HOME=/opt/sonar-scanner' >> /etc/profile.d/sonar-scanner.sh
+echo 'export PATH=$SONAR_SCANNER_HOME/bin:$PATH' >> /etc/profile.d/sonar-scanner.sh
+```
+
+Load it:
+
+```bash
+source /etc/profile.d/sonar-scanner.sh
+```
+
+### Step 3 — Verify
+
+```bash
+sonar-scanner --version
+```
+
+You should get something similar to:
+
+```text
+SonarScanner CLI 7.2.x
+Java 21.x
+Linux
+```
+
+### Step 4 — Verify your project configuration
+
+Your file should be:
+
+```text
+/home/devops/nexcart/sonar-project.properties
+```
+
+with:
+
+```properties
+sonar.projectKey=nexcart
+sonar.projectName=NexCart
+sonar.projectVersion=1.0
+
+sonar.sources=application
+
+sonar.exclusions=**/node_modules/**,**/target/**,**/.venv/**,**/__pycache__/**,**/dist/**
+
+sonar.sourceEncoding=UTF-8
+```
+
+**Do not put your SonarQube token in this file.**
+
+After installation, run:
+
+```bash
+sonar-scanner --version
+```
+
+and paste the output. Then we'll run the first scan against your SonarQube server.
+==========================
+
+Perfect! 🎉 **SonarQube local analysis is now successful.**
+
+The key result is:
+
+```text
+INFO  EXECUTION SUCCESS
+```
+
+So the complete flow is working:
+
+```text
+NexCart Source Code
+        ↓
+SonarScanner 7.2
+        ↓
+SonarQube :9000
+        ↓
+Analysis Report
+        ↓
+EXECUTION SUCCESS ✅
+```
+
+### Verify the dashboard
+
+Open:
+
+```text
+http://192.168.16.131:9000
+```
+
+Go to:
+
+**Projects → NexCart**
+
+You should now see the analysis results such as:
+
+* Reliability
+* Security
+* Maintainability
+* Security Hotspots
+* Duplications
+* Lines of Code
+
+The earlier authentication and project-key problems are resolved.
+
+---
+
+# Next: Integrate SonarQube with GitLab CI
+
+This is the **important DevOps part**.
+
+Currently:
+
+```text
+Developer
+   ↓
+Run sonar-scanner manually
+   ↓
+SonarQube
+```
+
+We want:
+
+```text
+Developer
+   ↓
+GitLab
+   ↓
+GitLab CI
+   ↓
+Tests
+   ↓
+SonarQube
+   ↓
+Quality Gate
+   ↓
+Build
+```
+
+We'll add a `sonarqube` job to your existing `.gitlab-ci.yml`.
+
+One thing we need to handle carefully: **your SonarQube is running inside your Ubuntu VM**, while the GitLab Runner/container executing the CI job needs network access to `192.168.16.131:9000`.
+
+So before modifying the pipeline, let's verify the network path.
+
+On Ubuntu VM run:
+
+```bash
+curl -I http://192.168.16.131:9000
+```
+
+Then run:
+
+```bash
+docker network inspect bridge | grep -A5 Subnet
+```
+
+And check whether you have a GitLab Runner locally:
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Image}}' | grep -i runner
+```
+
+Paste those outputs.
+
+**Don't change `.gitlab-ci.yml` yet.** Once we confirm how your GitLab Runner reaches the VM, I'll give you the complete SonarQube CI job configuration.
+====================================
+
