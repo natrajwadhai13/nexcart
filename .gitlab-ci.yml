@@ -192,16 +192,76 @@ dependency-check:
 # trivy
 # =========================
 
+# trivy:
+  # stage: security
+ # tags:
+ #   - nexcart-runner
+ # script:
+   # - trivy image nexcart/product-service:1.0
+   # - trivy image nexcart/notification-service:1.0
+   # - trivy image nexcart/frontend:1.0
+   # - trivy image nexcart/order-service:1.0
+   # - trivy image nexcart/user-service:1.0
+   # - trivy image nexcart/payment-service:1.0
+   # - trivy image nexcart/api-gateway:1.0
+
+# =========================
+# Trivy - Docker Image Scan
+# =========================
+
 trivy:
   stage: security
   tags:
     - nexcart-runner
+
   script:
-    - trivy image nexcart/product-service:1.0
-    - trivy image nexcart/notification-service:1.0
-    - trivy image nexcart/frontend:1.0
-    - trivy image nexcart/order-service:1.0
-    - trivy image nexcart/user-service:1.0
-    - trivy image nexcart/payment-service:1.0
-    - trivy image nexcart/api-gateway:1.0
+    - mkdir -p trivy-reports
+
+    # Product Service
+    - trivy image
+      --format json
+      --output trivy-reports/product-service.json
+      nexcart/product-service:1.0
+
+    # Notification Service
+    - trivy image
+      --format json
+      --output trivy-reports/notification-service.json
+      nexcart/notification-service:1.0
+
+    # Frontend
+    - trivy image
+      --format json
+      --output trivy-reports/frontend.json
+      nexcart/frontend:1.0
+
+    # Order Service
+    - trivy image
+      --format json
+      --output trivy-reports/order-service.json
+      nexcart/order-service:1.0
+
+    # User Service
+    - trivy image
+      --format json
+      --output trivy-reports/user-service.json
+      nexcart/user-service:1.0
+
+    # Payment Service
+    - trivy image
+      --format json
+      --output trivy-reports/payment-service.json
+      nexcart/payment-service:1.0
+
+    # API Gateway
+    - trivy image
+      --format json
+      --output trivy-reports/api-gateway.json
+      nexcart/api-gateway:1.0
+
+  artifacts:
+    when: always
+    paths:
+      - trivy-reports/
+    expire_in: 7 days
 
