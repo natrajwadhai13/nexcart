@@ -294,7 +294,7 @@ zap-dast:
       ghcr.io/zaproxy/zaproxy:stable
       zap-baseline.py
       -t http://172.17.0.1:8080
-      -r zap-report.html
+      -r /zap/wrk/zap-report.html
 
   artifacts:
     when: always
