@@ -124,6 +124,16 @@ gitleaks:
   script:
     - gitleaks detect --source . --verbose --redact
 
+
+sonarqube:
+  stage: security
+  tags:
+    - nexcart-runner
+  script:
+    - /opt/sonar-scanner/bin/sonar-scanner
+      -Dsonar.host.url=http://192.168.16.131:9000
+      -Dsonar.login="$SONAR_TOKEN"
+
 # =========================
 # Basic Build
 # =========================
