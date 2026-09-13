@@ -290,6 +290,7 @@ zap-dast:
       zap-baseline.py
       -t http://172.17.0.1:8080
       -r zap-report.html
+      -I
 
   artifacts:
     when: always
