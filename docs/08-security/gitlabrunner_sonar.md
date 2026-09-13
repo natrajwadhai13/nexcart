@@ -97,12 +97,12 @@ SonarQube :9000
 
 This is actually very useful for your DevOps project because you'll learn:
 
-* GitLab Runner
-* Runner registration
-* Executor
-* Docker executor
-* CI job execution
-* Private infrastructure CI
+- GitLab Runner
+- Runner registration
+- Executor
+- Docker executor
+- CI job execution
+- Private infrastructure CI
 
 ### Option B
 
@@ -127,7 +127,6 @@ ss -lntp | grep :9000
 ```
 
 Paste those two outputs. Then we'll install and register the GitLab Runner.
-
 
 ==================================================
 
@@ -168,8 +167,7 @@ git --version
 curl --version | head -1
 ```
 
-Send me the output. Then I'll give you **Step 3 only**.
-===============================
+# Send me the output. Then I'll give you **Step 3 only**.
 
 Perfect. **Step 2 complete.** ✅
 
@@ -216,10 +214,10 @@ Look for **New project runner** / **Create project runner**.
 
 Create a runner with:
 
-* **Platform:** Linux
-* **Architecture:** `amd64`
-* **Tag:** `nexcart-runner`
-* **Run untagged jobs:** ON
+- **Platform:** Linux
+- **Architecture:** `amd64`
+- **Tag:** `nexcart-runner`
+- **Run untagged jobs:** ON
 
 GitLab will then show you a **runner authentication token**, typically beginning with:
 
@@ -237,17 +235,28 @@ Then I'll give you **Step 5 — register `jenkins-node` with GitLab**.
 
 ================================
 
-
-
-7.1  Gitleaks                         ✅
-7.2  SonarQube Local Analysis         ✅
-7.3  GitLab Runner                    ✅
-7.4  SonarQube from GitLab Runner     ✅
-7.5  SonarQube GitLab CI              ✅
-7.6  Security Hotspot Review          ✅
-7.7  Custom Quality Gate              ✅
-7.8  Quality Gate verified             ✅
+7.1 Gitleaks ✅
+7.2 SonarQube Local Analysis ✅
+7.3 GitLab Runner ✅
+7.4 SonarQube from GitLab Runner ✅
+7.5 SonarQube GitLab CI ✅
+7.6 Security Hotspot Review ✅
+7.7 Custom Quality Gate ✅
+7.8 Quality Gate verified ✅
 
 ==========================================
 
+Abhi **Phase 7 — Security** mein ye major items bache hain:
 
+1. ✅ **Gitleaks** — Done
+2. ✅ **SonarQube** — Done
+3. ✅ **GitLab Runner + SonarQube CI integration** — Done
+4. ✅ **Custom Quality Gate** — Done
+5. ✅ **Dockerfile generic hotspots** — Safe/Done
+6. ⏳ **Remaining SonarQube Security Hotspots** — agar koi actual application/security issue hai to dekhna
+7. ⏳ **OWASP Dependency-Check**
+8. ⏳ **Trivy image scanning**
+9. ⏳ **OWASP ZAP (DAST)**
+10. ⏳ **Azure Key Vault** — later Azure phase mein
+11. ⏳ **Fortify** — optional enterprise security tool
+12. ⏳ **Nexus Repository** — artifact repository practice

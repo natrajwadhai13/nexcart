@@ -1,8 +1,8 @@
 stages:
   - validate
   - test
-  - security
   - build
+  - security
 
 # =========================
 # runner-test
@@ -112,6 +112,33 @@ frontend-build:
     - npm ci
     - npm run build
 
+    
+# =========================
+# Basic Build
+# =========================
+
+build:
+  stage: build
+  image: alpine:latest
+  script:
+    - echo "NexCart build stage completed."
+
+build-images:
+  stage: build
+  tags:
+    - nexcart-runner
+  script:
+    - docker build -t nexcart/product-service:1.0 ./application/product-service
+    - docker build -t nexcart/notification-service:1.0 ./application/notification-service
+    - docker build -t nexcart/frontend:1.0 ./application/frontend
+    - docker build -t nexcart/order-service:1.0 ./application/order-service
+    - docker build -t nexcart/user-service:1.0 ./application/user-service
+    - docker build -t nexcart/payment-service:1.0 ./application/payment-service
+    - docker build -t nexcart/api-gateway:1.0 ./application/api-gateway
+    - docker images | grep nexcart
+
+
+
 # =========================
 # security
 # =========================
@@ -161,13 +188,20 @@ dependency-check:
       - dependency-check-report/
     expire_in: 7 days
 
-    
 # =========================
-# Basic Build
+# trivy
 # =========================
 
-build:
-  stage: build
-  image: alpine:latest
+trivy:
+  stage: security
+  tags:
+    - nexcart-runner
   script:
-    - echo "NexCart build stage completed."
+    - trivy image nexcart/product-service:1.0
+    - trivy image nexcart/notification-service:1.0
+    - trivy image nexcart/frontend:1.0
+    - trivy image nexcart/order-service:1.0
+    - trivy image nexcart/user-service:1.0
+    - trivy image nexcart/payment-service:1.0
+    - trivy image nexcart/api-gateway:1.0
+

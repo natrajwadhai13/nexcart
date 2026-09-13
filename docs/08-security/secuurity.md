@@ -15,6 +15,18 @@ NexCart
   ├── Nexus Repository
   └── Fortify (enterprise/optional)
 ```
+1. ✅ **Gitleaks** — Done
+2. ✅ **SonarQube** — Done
+3. ✅ **GitLab Runner + SonarQube CI integration** — Done
+4. ✅ **Custom Quality Gate** — Done
+5. ✅ **Dockerfile generic hotspots** — Safe/Done
+6. ⏳ **Remaining SonarQube Security Hotspots** — agar koi actual application/security issue hai to dekhna
+7. ⏳ **OWASP Dependency-Check**
+8. ⏳ **Trivy image scanning**
+9. ⏳ **OWASP ZAP (DAST)**
+10. ⏳ **Azure Key Vault** — later Azure phase mein
+11. ⏳ **Fortify** — optional enterprise security tool
+12. ⏳ **Nexus Repository** — artifact repository practice
 
 ==========================
 
