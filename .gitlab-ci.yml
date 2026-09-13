@@ -140,6 +140,7 @@ dependency-check:
   tags:
     - nexcart-runner
   script:
+    - mkdir -p dependency-check-report
     - dependency-check
       --project "NexCart"
       --scan .
