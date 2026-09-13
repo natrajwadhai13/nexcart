@@ -239,3 +239,15 @@ Then I'll give you **Step 5 — register `jenkins-node` with GitLab**.
 
 
 
+7.1  Gitleaks                         ✅
+7.2  SonarQube Local Analysis         ✅
+7.3  GitLab Runner                    ✅
+7.4  SonarQube from GitLab Runner     ✅
+7.5  SonarQube GitLab CI              ✅
+7.6  Security Hotspot Review          ✅
+7.7  Custom Quality Gate              ✅
+7.8  Quality Gate verified             ✅
+
+==========================================
+
+

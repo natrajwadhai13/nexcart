@@ -84,3 +84,6 @@ helm/**/rendered.yaml
 # SSH keys
 nexcart
 nexcart.pub
+
+# OWASP Dependency-Check reports
+dependency-check-report/

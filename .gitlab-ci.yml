@@ -133,7 +133,34 @@ sonarqube:
     - /opt/sonar-scanner/bin/sonar-scanner
       -Dsonar.host.url=http://192.168.16.131:9000
       -Dsonar.login="$SONAR_TOKEN"
+#      -Dsonar.qualitygate.wait=true
 
+dependency-check:
+  stage: security
+  tags:
+    - nexcart-runner
+  script:
+    - dependency-check
+      --project "NexCart"
+      --scan .
+      --format HTML
+      --format JSON
+      --out dependency-check-report
+      --exclude "**/node_modules/**"
+      --exclude "**/target/**"
+      --exclude "**/.venv/**"
+      --exclude "**/__pycache__/**"
+      --exclude "**/dist/**"
+      --exclude "**/.git/**"
+      --disableYarnAudit
+      --disableNodeAudit
+  artifacts:
+    when: always
+    paths:
+      - dependency-check-report/
+    expire_in: 7 days
+
+    
 # =========================
 # Basic Build
 # =========================
