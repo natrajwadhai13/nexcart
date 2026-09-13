@@ -1,3 +1,20 @@
+Trivy ka interview explanation
+
+“I integrated Trivy into GitLab CI to scan all NexCart Docker images for OS-level and application dependency vulnerabilities. The scan generates JSON reports, which are stored as GitLab CI artifacts. Currently, the pipeline reports vulnerabilities without failing the build; enforcement can be enabled later using severity thresholds or exit codes.”
+
+
+=============================
+
+
+
+
+
+
+
+
+
+
+
 Haan, tumhare current stages ke hisaab se **Trivy ko `security` stage mein hi rakhna best hai**. 👍
 
 Lekin ek important point: **Trivy ko scan karne ke liye images pehle build honi chahiye.** Tumhare current flow mein `build` security ke baad hai:
