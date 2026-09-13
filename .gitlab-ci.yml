@@ -280,13 +280,8 @@ zap-dast:
 
   script:
     - docker rm -f nexcart-frontend-zap || true
-    - docker run -d
-      --name nexcart-frontend-zap
-      -p 8080:80
-      nexcart/frontend:1.0
-
+    - docker run -d --name nexcart-frontend-zap -p 8080:80 nexcart/frontend:1.0
     - sleep 10
-
     - mkdir -p zap-reports
     - chmod 777 zap-reports
     - docker run --rm
@@ -294,7 +289,7 @@ zap-dast:
       ghcr.io/zaproxy/zaproxy:stable
       zap-baseline.py
       -t http://172.17.0.1:8080
-      -r /zap/wrk/zap-report.html
+      -r zap-report.html
 
   artifacts:
     when: always
