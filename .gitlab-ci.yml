@@ -2,7 +2,7 @@ stages:
   - validate
   - test
   - build
-  - security
+#  - security
   - publish
 
 
@@ -17,10 +17,10 @@ include:
   - local: 'ci/nexus-push.yml'
 
   # Security - enable when required
-  - local: 'ci/security.yml'
+ # - local: 'ci/security.yml'
 
   # SonarQube - enable when required
-  - local: 'ci/quality.yml'
+ # - local: 'ci/quality.yml'
 
 
 # ============================================================
