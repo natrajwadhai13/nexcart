@@ -1295,3 +1295,27 @@ Paste those outputs.
 **Don't change `.gitlab-ci.yml` yet.** Once we confirm how your GitLab Runner reaches the VM, I'll give you the complete SonarQube CI job configuration.
 ====================================
 
+Security
+│
+├── CI/CD Security
+│   ├── Gitleaks
+│   ├── Dependency-Check
+│   ├── Trivy
+│   └── ZAP
+│
+├── Code Quality
+│   └── SonarQube
+│
+├── Kubernetes Security
+│   ├── RBAC
+│   ├── ServiceAccount
+│   ├── SecurityContext
+│   └── NetworkPolicy
+│
+├── Secrets
+│   └── Key Vault
+│
+└── Network/TLS
+    ├── NSG
+    ├── Firewall
+    └── TLS/SSL
