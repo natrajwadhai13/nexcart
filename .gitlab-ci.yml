@@ -2,17 +2,36 @@ stages:
   - validate
   - test
   - build
-  - security
   - publish
 
-# =========================
-# runner-test
-# =========================
+
+# ============================================================
+# OPTIONAL PIPELINES
+# ============================================================
+
+# Security pipeline
+# Uncomment when you want to run security scans.
+#
+# include:
+   - local: 'ci/security.yml'
+
+
+# Code Quality pipeline
+# Uncomment when you want to run SonarQube.
+#
+# include:
+   - local: 'ci/quality.yml'
+
+
+# ============================================================
+# RUNNER TEST
+# ============================================================
 
 runner-test:
   stage: validate
   tags:
     - nexcart-runner
+
   script:
     - echo "GitLab Runner is working"
     - hostname
@@ -20,336 +39,69 @@ runner-test:
     - git --version
 
 
-# =========================
-# Repository Validation
-# =========================
+# ============================================================
+# REPOSITORY VALIDATION
+# ============================================================
 
 validate:
   stage: validate
   image: alpine:latest
+
   script:
     - echo "Validating NexCart repository..."
+
     - test -f README.md
     - test -d application
     - test -d docker
     - test -d docs
     - test -f docker/docker-compose.yml
+
     - test -f application/user-service/pom.xml
     - test -f application/order-service/pom.xml
+
     - test -f application/product-service/package.json
     - test -f application/api-gateway/package.json
     - test -f application/frontend/package.json
+
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
+
     - echo "NexCart repository validation completed successfully."
 
-# =========================
-# Java Services
-# =========================
 
-user-service-test:
-  stage: test
-  image: maven:3.9-eclipse-temurin-21
-  script:
-    - cd application/user-service
-    - mvn clean test
 
-order-service-test:
-  stage: test
-  image: maven:3.9-eclipse-temurin-21
-  script:
-    - cd application/order-service
-    - mvn clean test
+# ============================================================
+# JAVA SERVICES, NODE.JS SERVICES, PYTHON SERVICES
+# ============================================================
 
-# =========================
-# Node.js Services
-# =========================
+    - local: 'ci/backend-build.yml'
 
-product-service-test:
-  stage: test
-  image: node:22
-  script:
-    - cd application/product-service
-    - npm ci
-    - npm test
+# ============================================================
+# FRONTEND BUILD
+# ============================================================
 
-api-gateway-test:
-  stage: test
-  image: node:22
-  script:
-    - cd application/api-gateway
-    - npm ci
-    - npm test
+    - local: 'ci/frontend-build.yml'
 
-# =========================
-# Python Services
-# =========================
-
-payment-service-test:
-  stage: test
-  image: python:3.14
-  script:
-    - cd application/payment-service
-    - pip install --no-cache-dir -r requirements.txt
-    - python -m compileall app
-
-notification-service-test:
-  stage: test
-  image: python:3.14
-  script:
-    - cd application/notification-service
-    - pip install --no-cache-dir -r requirements.txt
-    - python -m compileall app
-
-# =========================
-# Frontend
-# =========================
-
-frontend-build:
-  stage: build
-  image: node:22
-  script:
-    - cd application/frontend
-    - npm ci
-    - npm run build
-
-    
-# =========================
-# Basic Build
-# =========================
+# ============================================================
+# BASIC BUILD
+# ============================================================
 
 build:
   stage: build
   image: alpine:latest
+
   script:
     - echo "NexCart build stage completed."
 
-build-images:
-  stage: build
-  tags:
-    - nexcart-runner
-  script:
-    - docker build -t nexcart/product-service:1.0 ./application/product-service
-    - docker build -t nexcart/notification-service:1.0 ./application/notification-service
-    - docker build -t nexcart/frontend:1.0 ./application/frontend
-    - docker build -t nexcart/order-service:1.0 ./application/order-service
-    - docker build -t nexcart/user-service:1.0 ./application/user-service
-    - docker build -t nexcart/payment-service:1.0 ./application/payment-service
-    - docker build -t nexcart/api-gateway:1.0 ./application/api-gateway
-    - docker images | grep nexcart
+
+# ============================================================
+# DOCKER IMAGE BUILD
+# ============================================================
+    - local: 'ci/docker-build.yml'
 
 
+# ============================================================
+# NEXUS REPOSITORY
+# ============================================================
 
-# =========================
-# security
-# =========================
-
-gitleaks:
-  stage: security
-  image:
-    name: zricethezav/gitleaks:latest
-    entrypoint: [""]
-  script:
-    - gitleaks detect --source . --verbose --redact
-
-
-sonarqube:
-  stage: security
-  tags:
-    - nexcart-runner
-  allow_failure: true
-  script:
-    - /opt/sonar-scanner/bin/sonar-scanner
-      -Dsonar.host.url=http://192.168.16.131:9000
-      -Dsonar.login="$SONAR_TOKEN"
-      # -Dsonar.qualitygate.wait=true
-
-dependency-check:
-  stage: security
-  tags:
-    - nexcart-runner
-  script:
-    - mkdir -p dependency-check-report
-    - dependency-check
-      --project "NexCart"
-      --scan .
-      --format HTML
-      --format JSON
-      --out dependency-check-report
-      --exclude "**/node_modules/**"
-      --exclude "**/target/**"
-      --exclude "**/.venv/**"
-      --exclude "**/__pycache__/**"
-      --exclude "**/dist/**"
-      --exclude "**/.git/**"
-      --disableYarnAudit
-      --disableNodeAudit
-  artifacts:
-    when: always
-    paths:
-      - dependency-check-report/
-    expire_in: 7 days
-
-# =========================
-# trivy
-# =========================
-
-# trivy:
-  # stage: security
- # tags:
- #   - nexcart-runner
- # script:
-   # - trivy image nexcart/product-service:1.0
-   # - trivy image nexcart/notification-service:1.0
-   # - trivy image nexcart/frontend:1.0
-   # - trivy image nexcart/order-service:1.0
-   # - trivy image nexcart/user-service:1.0
-   # - trivy image nexcart/payment-service:1.0
-   # - trivy image nexcart/api-gateway:1.0
-
-# =========================
-# Trivy - Docker Image Scan
-# =========================
-
-trivy:
-  stage: security
-  tags:
-    - nexcart-runner
-
-  script:
-    - mkdir -p trivy-reports
-
-    # Product Service
-    - trivy image
-      --format json
-      --output trivy-reports/product-service.json
-      nexcart/product-service:1.0
-
-    # Notification Service
-    - trivy image
-      --format json
-      --output trivy-reports/notification-service.json
-      nexcart/notification-service:1.0
-
-    # Frontend
-    - trivy image
-      --format json
-      --output trivy-reports/frontend.json
-      nexcart/frontend:1.0
-
-    # Order Service
-    - trivy image
-      --format json
-      --output trivy-reports/order-service.json
-      nexcart/order-service:1.0
-
-    # User Service
-    - trivy image
-      --format json
-      --output trivy-reports/user-service.json
-      nexcart/user-service:1.0
-
-    # Payment Service
-    - trivy image
-      --format json
-      --output trivy-reports/payment-service.json
-      nexcart/payment-service:1.0
-
-    # API Gateway
-    - trivy image
-      --format json
-      --output trivy-reports/api-gateway.json
-      nexcart/api-gateway:1.0
-
-# if Trivy → exit code 1 if vulnerabilities are found with severity CRITICAL or HIGH,  GitLab Job → FAILED ❌
-#--severity CRITICAL,HIGH \
-#   --exit-code 1 \
-
-  artifacts:
-    when: always
-    paths:
-      - trivy-reports/
-    expire_in: 7 days
-
-# =========================
-# OWASP ZAP - DAST
-# =========================
-
-zap-dast:
-  stage: security
-  tags:
-    - nexcart-runner
-
-  script:
-    - docker rm -f nexcart-frontend-zap || true
-    - docker run -d --name nexcart-frontend-zap -p 8080:80 nexcart/frontend:1.0
-    - sleep 10
-    - mkdir -p zap-reports
-    - chmod 777 zap-reports
-    - docker run --rm
-      -v "$(pwd)/zap-reports:/zap/wrk:rw"
-      ghcr.io/zaproxy/zaproxy:stable
-      zap-baseline.py
-      -t http://172.17.0.1:8080
-      -r zap-report.html
-      -I
-
-  artifacts:
-    when: always
-    paths:
-      - zap-reports/
-    expire_in: 7 days
-
-  after_script:
-    - docker rm -f nexcart-frontend-zap || true
-
-# =========================
-# nexus
-# =========================
-# nexus-push:
-#  stage: publish
- # tags:
-#    - nexcart-runner
-#  script:
- #   - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
-
-#    - docker tag nexcart/product-service:1.0 "$NEXUS_REGISTRY/nexcart/product-service:1.0"
-
-#    - docker push "$NEXUS_REGISTRY/nexcart/product-service:1.0"
-
-#    - docker logout "$NEXUS_REGISTRY"
-# =========================
-
-# =========================
-# Nexus Repository
-# =========================
-
-nexus-push:
-  stage: publish
-  tags:
-    - nexcart-runner
-
-  script:
-    - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
-
-    - |
-      for image in \
-        api-gateway \
-        frontend \
-        notification-service \
-        order-service \
-        payment-service \
-        product-service \
-        user-service
-      do
-        echo "Publishing $image:1.0 to Nexus..."
-
-        docker tag \
-          "nexcart/$image:1.0" \
-          "$NEXUS_REGISTRY/nexcart/$image:1.0"
-
-        docker push \
-          "$NEXUS_REGISTRY/nexcart/$image:1.0"
-      done
-
-    - docker logout "$NEXUS_REGISTRY"
+    - local: 'ci/nexus-push.yml'

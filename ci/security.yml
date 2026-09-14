@@ -1,0 +1,152 @@
+# ============================================================
+# NEXCART SECURITY PIPELINE
+# ============================================================
+
+
+# ============================================================
+# GITLEAKS - SECRET SCANNING
+# ============================================================
+
+gitleaks:
+  stage: security
+
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+
+  script:
+    - gitleaks detect --source . --verbose --redact
+
+
+# ============================================================
+# OWASP DEPENDENCY-CHECK
+# ============================================================
+
+dependency-check:
+  stage: security
+  tags:
+    - nexcart-runner
+
+  script:
+    - mkdir -p dependency-check-report
+
+    - dependency-check
+      --project "NexCart"
+      --scan .
+      --format HTML
+      --format JSON
+      --out dependency-check-report
+      --exclude "**/node_modules/**"
+      --exclude "**/target/**"
+      --exclude "**/.venv/**"
+      --exclude "**/__pycache__/**"
+      --exclude "**/dist/**"
+      --exclude "**/.git/**"
+      --disableYarnAudit
+      --disableNodeAudit
+
+  artifacts:
+    when: always
+
+    paths:
+      - dependency-check-report/
+
+    expire_in: 7 days
+
+
+# ============================================================
+# TRIVY - DOCKER IMAGE SCANNING
+# ============================================================
+
+trivy:
+  stage: security
+  tags:
+    - nexcart-runner
+
+  script:
+    - mkdir -p trivy-reports
+
+    - trivy image
+      --format json
+      --output trivy-reports/product-service.json
+      nexcart/product-service:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/notification-service.json
+      nexcart/notification-service:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/frontend.json
+      nexcart/frontend:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/order-service.json
+      nexcart/order-service:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/user-service.json
+      nexcart/user-service:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/payment-service.json
+      nexcart/payment-service:1.0
+
+    - trivy image
+      --format json
+      --output trivy-reports/api-gateway.json
+      nexcart/api-gateway:1.0
+
+  artifacts:
+    when: always
+
+    paths:
+      - trivy-reports/
+
+    expire_in: 7 days
+
+
+# ============================================================
+# OWASP ZAP - DAST
+# ============================================================
+
+zap-dast:
+  stage: security
+  tags:
+    - nexcart-runner
+
+  script:
+    - docker rm -f nexcart-frontend-zap || true
+
+    - docker run -d
+      --name nexcart-frontend-zap
+      -p 8080:80
+      nexcart/frontend:1.0
+
+    - sleep 10
+
+    - mkdir -p zap-reports
+    - chmod 777 zap-reports
+
+    - docker run --rm
+      -v "$(pwd)/zap-reports:/zap/wrk:rw"
+      ghcr.io/zaproxy/zaproxy:stable
+      zap-baseline.py
+      -t http://172.17.0.1:8080
+      -r zap-report.html
+      -I
+
+  artifacts:
+    when: always
+
+    paths:
+      - zap-reports/
+
+    expire_in: 7 days
+
+  after_script:
+    - docker rm -f nexcart-frontend-zap || true

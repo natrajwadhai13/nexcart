@@ -1,0 +1,19 @@
+# ============================================================
+# NEXCART CODE QUALITY PIPELINE
+# ============================================================
+
+sonarqube:
+  stage: security
+
+  tags:
+    - nexcart-runner
+
+  allow_failure: true
+
+  script:
+    - /opt/sonar-scanner/bin/sonar-scanner
+      -Dsonar.host.url=http://192.168.16.131:9000
+      -Dsonar.login="$SONAR_TOKEN"
+
+      # Quality Gate enforcement intentionally disabled
+      # -Dsonar.qualitygate.wait=true
