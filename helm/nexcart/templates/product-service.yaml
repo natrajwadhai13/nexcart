@@ -17,6 +17,15 @@ spec:
           image: "{{ .Values.images.productService.repository }}:{{ .Values.images.productService.tag }}"
           ports:
             - containerPort: 8082
+                    resources:
+          resources:
+            requests:
+              cpu: "{{ .Values.resources.productService.requests.cpu }}"
+              memory: "{{ .Values.resources.productService.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.resources.productService.limits.cpu }}"
+              memory: "{{ .Values.resources.productService.limits.memory }}"
+
           env:
             - name: DB_HOST
               valueFrom:

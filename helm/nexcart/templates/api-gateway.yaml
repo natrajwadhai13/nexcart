@@ -41,11 +41,11 @@ spec:
 
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: "{{ .Values.resources.apiGateway.requests.cpu }}"
+              memory: "{{ .Values.resources.apiGateway.requests.memory }}"
             limits:
-              cpu: "500m"
-              memory: "256Mi"
+              cpu: "{{ .Values.resources.apiGateway.limits.cpu }}"
+              memory: "{{ .Values.resources.apiGateway.limits.memory }}"
 
           env:
             - name: PORT

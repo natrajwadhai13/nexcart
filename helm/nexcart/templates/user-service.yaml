@@ -17,6 +17,15 @@ spec:
           image: "{{ .Values.images.userService.repository }}:{{ .Values.images.userService.tag }}"
           ports:
             - containerPort: 8081
+          
+          resources:
+            requests:
+              cpu: "{{ .Values.resources.userService.requests.cpu }}"
+              memory: "{{ .Values.resources.userService.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.resources.userService.limits.cpu }}"
+              memory: "{{ .Values.resources.userService.limits.memory }}"
+
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-Duser.timezone=UTC"

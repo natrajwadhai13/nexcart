@@ -39,11 +39,11 @@ spec:
 
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: "{{ .Values.resources.paymentService.requests.cpu }}"
+              memory: "{{ .Values.resources.paymentService.requests.memory }}"
             limits:
-              cpu: "500m"
-              memory: "256Mi"
+              cpu: "{{ .Values.resources.paymentService.limits.cpu }}"
+              memory: "{{ .Values.resources.paymentService.limits.memory }}"
 
           env:
             - name: MONGODB_HOST

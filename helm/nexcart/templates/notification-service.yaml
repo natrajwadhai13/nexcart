@@ -39,11 +39,11 @@ spec:
 
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: "{{ .Values.resources.notificationService.requests.cpu }}"
+              memory: "{{ .Values.resources.notificationService.requests.memory }}"
             limits:
-              cpu: "500m"
-              memory: "256Mi"
+              cpu: "{{ .Values.resources.notificationService.limits.cpu }}"
+              memory: "{{ .Values.resources.notificationService.limits.memory }}"
 
           env:
             - name: REDIS_HOST
