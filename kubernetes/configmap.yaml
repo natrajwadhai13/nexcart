@@ -26,3 +26,4 @@ data:
   PAYMENT_SERVICE_URL: "http://payment-service:8084"
 
   NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
+  
