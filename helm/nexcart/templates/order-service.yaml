@@ -44,11 +44,11 @@ spec:
 
           resources:
             requests:
-              cpu: { { .Values.resources.orderService.requests.cpu } }
-              memory: { { .Values.resources.orderService.requests.memory } }
+              cpu: "{{ .Values.resources.orderService.requests.cpu }}"
+              memory: "{{ .Values.resources.orderService.requests.memory }}"
             limits:
-              cpu: { { .Values.resources.orderService.limits.cpu } }
-              memory: { { .Values.resources.orderService.limits.memory } }
+              cpu: "{{ .Values.resources.orderService.limits.cpu }}"
+              memory: "{{ .Values.resources.orderService.limits.memory }}"
 
 ---
 apiVersion: v1
