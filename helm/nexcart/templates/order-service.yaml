@@ -7,15 +7,19 @@ spec:
   selector:
     matchLabels:
       app: order-service
+
   template:
     metadata:
       labels:
         app: order-service
+
     spec:
       containers:
         - name: order-service
+
           image: "{{ .Values.images.orderService.repository }}:{{ .Values.images.orderService.tag }}"
           imagePullPolicy: IfNotPresent
+
           ports:
             - containerPort: 8083
 
@@ -37,6 +41,16 @@ spec:
                 secretKeyRef:
                   name: nexcart-secrets
                   key: POSTGRES_PASSWORD
+
+          resources:
+            requests:
+              cpu: { { .Values.resources.orderService.requests.cpu | quote } }
+              memory:
+                { { .Values.resources.orderService.requests.memory | quote } }
+            limits:
+              cpu: { { .Values.resources.orderService.limits.cpu | quote } }
+              memory:
+                { { .Values.resources.orderService.limits.memory | quote } }
 
 ---
 apiVersion: v1
