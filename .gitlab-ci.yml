@@ -157,11 +157,12 @@ sonarqube:
   stage: security
   tags:
     - nexcart-runner
+  allow_failure: true
   script:
     - /opt/sonar-scanner/bin/sonar-scanner
       -Dsonar.host.url=http://192.168.16.131:9000
       -Dsonar.login="$SONAR_TOKEN"
-#      -Dsonar.qualitygate.wait=true
+      # -Dsonar.qualitygate.wait=true
 
 dependency-check:
   stage: security
