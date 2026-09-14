@@ -3,6 +3,7 @@ stages:
   - test
   - build
   - security
+  - publish
 
 # =========================
 # runner-test
@@ -300,3 +301,19 @@ zap-dast:
 
   after_script:
     - docker rm -f nexcart-frontend-zap || true
+
+# =========================
+# nexus
+# =========================
+nexus-push:
+  stage: publish
+  tags:
+    - nexcart-runner
+  script:
+    - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
+
+    - docker tag nexcart/product-service:1.0 "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+
+    - docker push "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+
+    - docker logout "$NEXUS_REGISTRY"
