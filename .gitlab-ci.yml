@@ -6,21 +6,20 @@ stages:
 
 
 # ============================================================
-# OPTIONAL PIPELINES
+# PIPELINE FILES
 # ============================================================
 
-# Security pipeline
-# Uncomment when you want to run security scans.
-#
-# include:
-   - local: 'ci/security.yml'
+include:
+  - local: 'ci/backend-build.yml'
+  - local: 'ci/frontend-build.yml'
+  - local: 'ci/docker-build.yml'
+  - local: 'ci/nexus-push.yml'
 
+  # Security - enable when required
+  # - local: 'ci/security.yml'
 
-# Code Quality pipeline
-# Uncomment when you want to run SonarQube.
-#
-# include:
-   - local: 'ci/quality.yml'
+  # SonarQube - enable when required
+  # - local: 'ci/quality.yml'
 
 
 # ============================================================
@@ -49,59 +48,16 @@ validate:
 
   script:
     - echo "Validating NexCart repository..."
-
     - test -f README.md
     - test -d application
     - test -d docker
     - test -d docs
     - test -f docker/docker-compose.yml
-
     - test -f application/user-service/pom.xml
     - test -f application/order-service/pom.xml
-
     - test -f application/product-service/package.json
     - test -f application/api-gateway/package.json
     - test -f application/frontend/package.json
-
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
-
     - echo "NexCart repository validation completed successfully."
-
-
-
-# ============================================================
-# JAVA SERVICES, NODE.JS SERVICES, PYTHON SERVICES
-# ============================================================
-
-    - local: 'ci/backend-build.yml'
-
-# ============================================================
-# FRONTEND BUILD
-# ============================================================
-
-    - local: 'ci/frontend-build.yml'
-
-# ============================================================
-# BASIC BUILD
-# ============================================================
-
-build:
-  stage: build
-  image: alpine:latest
-
-  script:
-    - echo "NexCart build stage completed."
-
-
-# ============================================================
-# DOCKER IMAGE BUILD
-# ============================================================
-    - local: 'ci/docker-build.yml'
-
-
-# ============================================================
-# NEXUS REPOSITORY
-# ============================================================
-
-    - local: 'ci/nexus-push.yml'
