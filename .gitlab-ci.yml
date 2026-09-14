@@ -306,15 +306,50 @@ zap-dast:
 # =========================
 # nexus
 # =========================
+# nexus-push:
+#  stage: publish
+ # tags:
+#    - nexcart-runner
+#  script:
+ #   - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
+
+#    - docker tag nexcart/product-service:1.0 "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+
+#    - docker push "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+
+#    - docker logout "$NEXUS_REGISTRY"
+# =========================
+
+# =========================
+# Nexus Repository
+# =========================
+
 nexus-push:
   stage: publish
   tags:
     - nexcart-runner
+
   script:
     - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
 
-    - docker tag nexcart/product-service:1.0 "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+    - |
+      for image in \
+        api-gateway \
+        frontend \
+        notification-service \
+        order-service \
+        payment-service \
+        product-service \
+        user-service
+      do
+        echo "Publishing $image:1.0 to Nexus..."
 
-    - docker push "$NEXUS_REGISTRY/nexcart/product-service:1.0"
+        docker tag \
+          "nexcart/$image:1.0" \
+          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+
+        docker push \
+          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+      done
 
     - docker logout "$NEXUS_REGISTRY"
