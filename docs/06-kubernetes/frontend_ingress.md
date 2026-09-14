@@ -1854,3 +1854,308 @@ If you forgot the exact command we used before, this is the key one:
 kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8088:80 --address=0.0.0.0
 ```
 
+===================================
+
+Perfect. ✅ **Helm rendering is correct.**
+
+Ingress will now be created with:
+
+```text
+Ingress class → nginx
+/             → frontend:80
+/api/users    → api-gateway:8080
+/api/products → product-service:8082
+```
+
+No changes needed in `templates/ingress.yaml`.
+
+### Step 2 — Apply the Helm upgrade
+
+Run:
+
+```bash
+helm upgrade nexcart-helm . -n nexcart-helm
+```
+
+Then immediately check:
+
+```bash
+kubectl get ingress -n nexcart-helm
+```
+
+And:
+
+```bash
+kubectl describe ingress nexcart-ingress -n nexcart-helm
+```
+
+Send me the output of these commands.
+
+**Don't test the browser yet**—first we'll confirm that Kubernetes created the Ingress and that NGINX accepted it.
+======================
+
+Excellent. ✅ **Ingress successfully deployed and NGINX has accepted it.**
+
+Your Helm release is now:
+
+```text
+Revision: 6
+Status: deployed
+```
+
+And Ingress:
+
+```text
+nexc​art-ingress
+Ingress Class: nginx
+```
+
+Routing is correct:
+
+```text
+/              → frontend:80
+/api/users     → api-gateway:8080
+/api/products  → product-service:8082
+```
+
+The event:
+
+```text
+Scheduled for sync
+```
+
+confirms the **NGINX Ingress Controller processed the resource**.
+
+### One thing to notice
+
+```text
+Address:
+```
+
+is empty.
+
+That's normal in a local `kind` cluster depending on how the NGINX controller is exposed. We need to verify how your controller is exposed before deciding the URL.
+
+### Next step — inspect NGINX
+
+Run:
+
+```bash id="xq2k8m"
+kubectl get svc -n ingress-nginx
+```
+
+and:
+
+```bash id="q1r5ye"
+kubectl get pods -n ingress-nginx
+```
+
+Send both outputs.
+
+Then we'll test:
+
+```text
+Browser/curl
+    ↓
+NGINX Ingress
+    ↓
+NexCart frontend
+    ↓
+API Gateway
+```
+
+After that, we'll document this as the **Kubernetes Ingress checkpoint** and move to the remaining Kubernetes production concepts: **probes → resources → ConfigMap/Secret → SecurityContext → ServiceAccount/RBAC → NetworkPolicy**.
+==================
+
+Perfect. This confirms the NGINX Ingress Controller itself is healthy. ✅
+
+```text
+ingress-nginx-controller → Running 1/1
+Service type             → LoadBalancer
+External-IP              → <pending>
+NodePort HTTP            → 31821
+NodePort HTTPS           → 30345
+```
+
+`<pending>` is **expected in a local kind cluster** because there is no cloud load balancer to assign an external IP.
+
+For our local VMware/kind setup, we'll test through the **NodePort**.
+
+### Next step — find the kind node IP
+
+Run:
+
+```bash
+kubectl get nodes -o wide
+```
+
+Then:
+
+```bash
+docker port nexcart-control-plane
+```
+
+Send me both outputs.
+
+After that we'll test the actual NexCart Ingress URL with `curl`, and if that works, we'll have completed the **Ingress portion of the local Kubernetes phase**.
+=============================
+
+Good. We now know the kind node's IP:
+
+```text
+nexc​art-control-plane
+Internal IP: 172.18.0.2
+```
+
+But **don't use `172.18.0.2:31821` from the host yet**. That IP belongs to the Docker network, and your NodePort may not be published to the VMware host.
+
+Let's check the kind container's published ports.
+
+Run:
+
+```bash
+docker inspect nexcart-control-plane \
+  --format '{{json .HostConfig.PortBindings}}'
+```
+
+Also:
+
+```bash
+docker ps --filter name=nexc​art-control-plane
+```
+
+Send the output.
+
+Then we'll determine the correct local URL, likely either:
+
+```text
+http://<VMware-IP>:31821
+```
+
+or a port that is explicitly mapped from the kind node to the VM.
+
+**Important:** `docker port nexcart-control-plane` only showed `6443`, so currently Kubernetes API is published, but that doesn't tell us whether NodePort `31821` is reachable from the VM host.
+============================
+
+Exactly. This confirms the issue.
+
+Your `kind` container currently publishes only:
+
+```text
+6443/tcp → 127.0.0.1:39385
+```
+
+So the NGINX NodePort:
+
+```text
+80 → 31821
+443 → 30345
+```
+
+is **inside the kind Docker network**, but it is not published to the VMware host.
+
+### Don't change the kind cluster yet
+
+Since your existing cluster is working, I don't want to recreate it just to expose a port.
+
+We can test the Ingress **from inside the kind node** first.
+
+Run:
+
+```bash id="3k7w0v"
+docker exec nexcart-control-plane curl -I http://127.0.0.1:31821
+```
+
+If `curl` isn't available inside the node, run:
+
+```bash id="f6g8n3"
+docker run --rm --network kind curlimages/curl:latest \
+  -I http://172.18.0.2:31821
+```
+
+### What we're proving
+
+```text
+NGINX Ingress
+     ↓
+NodePort 31821
+     ↓
+nexc​art-ingress
+     ↓
+frontend Service
+     ↓
+Frontend Pod
+```
+
+If that returns `HTTP/1.1 200 OK`, our **Ingress configuration is working**.
+
+Run the first command and send me the output.
+===========================
+
+Perfect! ✅ **Ingress is working.**
+
+Your test returned:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/html
+```
+
+So the complete path is working:
+
+```text
+NexCart Frontend
+      ↑
+   frontend Service
+      ↑
+  NGINX Ingress
+      ↑
+    NodePort 31821
+      ↑
+kind control-plane
+```
+
+### Kubernetes Ingress checkpoint ✅
+
+We have now verified:
+
+* ✅ NGINX Ingress Controller running
+* ✅ `nexc​art-ingress` created by Helm
+* ✅ `ingressClassName: nginx`
+* ✅ `/` → frontend
+* ✅ `/api/users` → API Gateway
+* ✅ `/api/products` → Product Service
+* ✅ NGINX successfully synced the Ingress
+* ✅ HTTP request returns `200 OK`
+
+One limitation remains: **the Ingress isn't exposed from the VMware host**, because the kind container only publishes port `6443`. That's okay for now; we don't need to recreate the cluster just for this.
+
+---
+
+## Next Kubernetes topic: Health Probes
+
+Now we'll make the application more production-like by adding:
+
+```text
+Liveness Probe
+      ↓
+"Is my container/application alive?"
+
+Readiness Probe
+      ↓
+"Can this pod receive traffic?"
+```
+
+We'll implement these through your **existing Helm templates**, not raw manifests.
+
+Before changing anything, let's inspect what you already have.
+
+Run:
+
+```bash id="q1e7tb"
+grep -Rni "livenessProbe\|readinessProbe\|startupProbe" templates/
+```
+
+Send the output.
+
+If nothing is returned, that's fine—we'll add the probes properly to the relevant NexCart services.
