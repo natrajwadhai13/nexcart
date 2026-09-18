@@ -14,6 +14,7 @@ spec:
         app: order-service
 
     spec:
+      serviceAccountName: nexcart-sa
       containers:
         - name: order-service
 

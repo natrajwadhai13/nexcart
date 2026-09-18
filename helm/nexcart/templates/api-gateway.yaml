@@ -14,6 +14,7 @@ spec:
       labels:
         app: api-gateway
     spec:
+      serviceAccountName: nexcart-sa
       containers:
         - name: api-gateway
           image: "{{ .Values.images.apiGateway.repository }}:{{ .Values.images.apiGateway.tag }}"

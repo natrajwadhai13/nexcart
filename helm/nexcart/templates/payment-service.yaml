@@ -12,6 +12,7 @@ spec:
       labels:
         app: payment-service
     spec:
+      serviceAccountName: nexcart-sa
       containers:
         - name: payment-service
           image: "{{ .Values.images.paymentService.repository }}:{{ .Values.images.paymentService.tag }}"
