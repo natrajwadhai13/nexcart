@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nexcart-node-reader-binding
+subjects:
+  - kind: ServiceAccount
+    name: nexcart-sa
+    namespace: nexcart-helm
+roleRef:
+  kind: ClusterRole
+  name: nexcart-node-reader
+  apiGroup: rbac.authorization.k8s.io
