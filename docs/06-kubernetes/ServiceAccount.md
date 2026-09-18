@@ -135,3 +135,60 @@ serviceAccountName: nexcart-sa
 ```
 
 **Uske baad hi Helm upgrade karenge.**
+
+
+==============================
+
+### Next Step — Apply ServiceAccount Configuration
+
+Pehle Helm chart ko upgrade karo:
+
+```bash
+cd /home/devops/nexcart/helm/nexcart
+
+helm lint .
+```
+
+Agar lint successful hai, run:
+
+```bash
+helm upgrade nexcart-helm . -n nexcart-helm
+```
+
+### 1. Pods verify karo
+
+```bash
+kubectl get pods -n nexcart-helm
+```
+
+### 2. ServiceAccount verify karo
+
+```bash
+kubectl get serviceaccount -n nexcart-helm
+```
+
+Expected:
+
+```text
+NAME         SECRETS   AGE
+default      0         ...
+nexc​art-sa   0         ...
+```
+
+### 3. Pod mein ServiceAccount verify karo
+
+```bash
+kubectl get pod -n nexcart-helm \
+  -l app=payment-service \
+  -o jsonpath='{.items[0].spec.serviceAccountName}{"\n"}'
+```
+
+Expected:
+
+```text
+nexc​art-sa
+```
+
+Agar output `nexc​art-sa` aata hai, to ServiceAccount successfully attach ho gaya hai.
+
+Uske baad hum **RBAC — Role aur RoleBinding** implement karenge.
