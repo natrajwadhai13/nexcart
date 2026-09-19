@@ -1,0 +1,22 @@
+groups:
+  - name: nexcart-basic-alerts
+    rules:
+      - alert: NexCartHighCPUUsage
+        expr: |
+          100 * sum(rate(container_cpu_usage_seconds_total{namespace="nexcart-helm",container!="",image!=""}[5m]))
+          / sum(kube_pod_container_resource_requests{namespace="nexcart-helm",resource="cpu",unit="core"}) > 80
+        for: 5m
+        labels:
+          severity: warning
+          application: nexcart
+        annotations:
+          summary: "NexCart CPU usage is high"
+
+      - alert: NexCartPodRestartDetected
+        expr: increase(kube_pod_container_status_restarts_total{namespace="nexcart-helm"}[10m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+          application: nexcart
+        annotations:
+          summary: "NexCart pod restarted"

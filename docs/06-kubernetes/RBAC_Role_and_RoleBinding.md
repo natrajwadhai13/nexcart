@@ -250,16 +250,16 @@ no
 
 > **Interview point:** `Role` permissions define करता है, जबकि `RoleBinding` उन permissions को किसी User, Group या ServiceAccount से जोड़ता है। `Role` namespace-scoped होता है।
 
-
 ===============================================
+
 ## 3. ClusterRole और ClusterRoleBinding
 
 ### ClusterRole क्या है?
 
 `ClusterRole` पूरे Kubernetes cluster में permissions define करता है। यह namespace तक सीमित नहीं होता।
 
-* Cluster-level resources: `nodes`, `persistentvolumes`
-* Multiple namespaces के resources पर भी permissions दे सकता है।
+- Cluster-level resources: `nodes`, `persistentvolumes`
+- Multiple namespaces के resources पर भी permissions दे सकता है।
 
 Example:
 
@@ -330,7 +330,7 @@ Permission test करें:
 
 ```bash
 kubectl auth can-i get nodes \
-  --as=system:serviceaccount:nexcart-helm:nexc​art-sa
+  --as=system:serviceaccount:nexcart-helm:nexcart-sa
 ```
 
 Expected output:

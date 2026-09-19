@@ -1,0 +1,4 @@
+alloy:
+  configMap:
+    create: true
+    name: alloy

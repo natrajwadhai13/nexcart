@@ -30,3 +30,12 @@ NexCart follows a Git-based development workflow:
 - `develop` - integration branch
 - `feature/*` - feature development
 - `bugfix/*` - bug fixes
+
+
+========================
+
+pending task
+
+kubernets - 
+
+SecurityContext impimention pending
