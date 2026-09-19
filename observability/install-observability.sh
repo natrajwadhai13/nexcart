@@ -25,10 +25,20 @@ helm upgrade --install loki grafana/loki \
   --namespace "$NAMESPACE" \
   -f observability/values/loki-values.yaml
 
+##################
+echo "Removing old manually-managed Alloy ConfigMap..."
+
+kubectl delete configmap alloy \
+  -n monitoring \
+  --ignore-not-found=true
+
 echo "Installing Alloy..."
+
 helm upgrade --install alloy grafana/alloy \
   --namespace "$NAMESPACE" \
   -f observability/values/alloy-values.yaml
+
+##################
 
 echo "Applying alert rules..."
 kubectl apply -f observability/alerts/alert-rules.yaml
