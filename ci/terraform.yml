@@ -1,6 +1,7 @@
 # ============================================================
 # Terraform CI/CD
 # NexCart - Azure / AWS / GCP
+#
 # Flow:
 # Validate -> Manual Plan -> Manual Apply
 # ============================================================
@@ -34,15 +35,10 @@ terraform_validate:
     - echo "Cloud: ${TF_CLOUD}"
     - echo "Environment: ${TF_ENV}"
     - echo "========================================="
-
     - cd terraform/${TF_CLOUD}/nexcart-infra
-
     - terraform version
-
     - terraform init -backend=false
-
     - terraform fmt -check -recursive
-
     - terraform validate
 
 
@@ -62,16 +58,10 @@ terraform_plan_azure:
     - echo "Terraform Plan - Azure"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/azure/nexcart-infra
-
     - terraform version
-
     - terraform init
-
-    - terraform plan \
-        -var-file="environments/dev.tfvars" \
-        -out=tfplan
+    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
 
   artifacts:
     name: "terraform-plan-azure-dev"
@@ -104,13 +94,9 @@ terraform_apply_azure:
     - echo "Terraform Apply - Azure"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/azure/nexcart-infra
-
     - terraform version
-
     - terraform init
-
     - terraform apply -auto-approve tfplan
 
   rules:
@@ -134,16 +120,10 @@ terraform_plan_aws:
     - echo "Terraform Plan - AWS"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/aws/nexcart-infra
-
     - terraform version
-
     - terraform init
-
-    - terraform plan \
-        -var-file="environments/dev.tfvars" \
-        -out=tfplan
+    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
 
   artifacts:
     name: "terraform-plan-aws-dev"
@@ -176,13 +156,9 @@ terraform_apply_aws:
     - echo "Terraform Apply - AWS"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/aws/nexcart-infra
-
     - terraform version
-
     - terraform init
-
     - terraform apply -auto-approve tfplan
 
   rules:
@@ -206,16 +182,10 @@ terraform_plan_gcp:
     - echo "Terraform Plan - GCP"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/gcp/nexcart-infra
-
     - terraform version
-
     - terraform init
-
-    - terraform plan \
-        -var-file="environments/dev.tfvars" \
-        -out=tfplan
+    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
 
   artifacts:
     name: "terraform-plan-gcp-dev"
@@ -248,13 +218,9 @@ terraform_apply_gcp:
     - echo "Terraform Apply - GCP"
     - echo "Environment: dev"
     - echo "========================================="
-
     - cd terraform/gcp/nexcart-infra
-
     - terraform version
-
     - terraform init
-
     - terraform apply -auto-approve tfplan
 
   rules:
