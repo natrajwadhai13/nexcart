@@ -1,11 +1,7 @@
 # ============================================================
 # Terraform CI/CD
 # NexCart - Azure / AWS / GCP
-#
-# Flow:
-# Validate -> Manual Plan -> Manual Apply
 # ============================================================
-
 
 # ============================================================
 # 1. TERRAFORM VALIDATION
@@ -13,7 +9,6 @@
 
 terraform_validate:
   stage: validate
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
@@ -22,24 +17,20 @@ terraform_validate:
     matrix:
       - TF_CLOUD: "azure"
         TF_ENV: "dev"
-
       - TF_CLOUD: "aws"
         TF_ENV: "dev"
-
       - TF_CLOUD: "gcp"
         TF_ENV: "dev"
 
   script:
-    - echo "========================================="
-    - echo "Terraform Validation"
-    - echo "Cloud: ${TF_CLOUD}"
-    - echo "Environment: ${TF_ENV}"
-    - echo "========================================="
-    - cd terraform/${TF_CLOUD}/nexcart-infra
-    - terraform version
-    - terraform init -backend=false
-    - terraform fmt -check -recursive
-    - terraform validate
+    - "echo 'Terraform Validation'"
+    - "echo Cloud: ${TF_CLOUD}"
+    - "echo Environment: ${TF_ENV}"
+    - "cd terraform/${TF_CLOUD}/nexcart-infra"
+    - "terraform version"
+    - "terraform init -backend=false"
+    - "terraform fmt -check -recursive"
+    - "terraform validate"
 
 
 # ============================================================
@@ -48,20 +39,16 @@ terraform_validate:
 
 terraform_plan_azure:
   stage: plan
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
 
   script:
-    - echo "========================================="
-    - echo "Terraform Plan - Azure"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/azure/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
+    - "echo 'Terraform Plan - Azure'"
+    - "cd terraform/azure/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-azure-dev"
@@ -80,7 +67,6 @@ terraform_plan_azure:
 
 terraform_apply_azure:
   stage: deploy
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
@@ -90,14 +76,11 @@ terraform_apply_azure:
       artifacts: true
 
   script:
-    - echo "========================================="
-    - echo "Terraform Apply - Azure"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/azure/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform apply -auto-approve tfplan
+    - "echo 'Terraform Apply - Azure'"
+    - "cd terraform/azure/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform apply -auto-approve tfplan"
 
   rules:
     - when: manual
@@ -110,20 +93,16 @@ terraform_apply_azure:
 
 terraform_plan_aws:
   stage: plan
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
 
   script:
-    - echo "========================================="
-    - echo "Terraform Plan - AWS"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/aws/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
+    - "echo 'Terraform Plan - AWS'"
+    - "cd terraform/aws/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-aws-dev"
@@ -142,7 +121,6 @@ terraform_plan_aws:
 
 terraform_apply_aws:
   stage: deploy
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
@@ -152,14 +130,11 @@ terraform_apply_aws:
       artifacts: true
 
   script:
-    - echo "========================================="
-    - echo "Terraform Apply - AWS"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/aws/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform apply -auto-approve tfplan
+    - "echo 'Terraform Apply - AWS'"
+    - "cd terraform/aws/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform apply -auto-approve tfplan"
 
   rules:
     - when: manual
@@ -172,20 +147,16 @@ terraform_apply_aws:
 
 terraform_plan_gcp:
   stage: plan
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
 
   script:
-    - echo "========================================="
-    - echo "Terraform Plan - GCP"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/gcp/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform plan -var-file="environments/dev.tfvars" -out=tfplan
+    - "echo 'Terraform Plan - GCP'"
+    - "cd terraform/gcp/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-gcp-dev"
@@ -204,7 +175,6 @@ terraform_plan_gcp:
 
 terraform_apply_gcp:
   stage: deploy
-
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
@@ -214,14 +184,11 @@ terraform_apply_gcp:
       artifacts: true
 
   script:
-    - echo "========================================="
-    - echo "Terraform Apply - GCP"
-    - echo "Environment: dev"
-    - echo "========================================="
-    - cd terraform/gcp/nexcart-infra
-    - terraform version
-    - terraform init
-    - terraform apply -auto-approve tfplan
+    - "echo 'Terraform Apply - GCP'"
+    - "cd terraform/gcp/nexcart-infra"
+    - "terraform version"
+    - "terraform init"
+    - "terraform apply -auto-approve tfplan"
 
   rules:
     - when: manual
