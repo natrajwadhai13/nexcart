@@ -28,3 +28,9 @@ variable "tags" {
   description = "Resource tags"
   default     = {}
 }
+
+variable "aks_nsg_id" {
+  description = "Network Security Group ID for the AKS subnet"
+  type        = string
+  default     = null
+}
