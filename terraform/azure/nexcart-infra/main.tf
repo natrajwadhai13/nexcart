@@ -20,6 +20,11 @@ module "security" {
   tags = var.tags
 }
 
+resource "azurerm_subnet_network_security_group_association" "aks" {
+  subnet_id                 = module.network.aks_subnet_id
+  network_security_group_id = module.security.aks_nsg_id
+}
+
 module "acr" {
   source = "./modules/acr"
 
@@ -41,9 +46,12 @@ module "aks" {
 
   cluster_name       = "nexcart-${var.environment}-aks"
   kubernetes_version = null
-  node_count         = 2
-  vm_size            = "Standard_D4s_v5"
+  node_count         = 1
+  vm_size            = "Standard_D2s_v5"
 
   tags = var.tags
-}
 
+  depends_on = [
+    azurerm_subnet_network_security_group_association.aks
+  ]
+}
