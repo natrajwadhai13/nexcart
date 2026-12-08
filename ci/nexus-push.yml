@@ -1,0 +1,29 @@
+nexus-push:
+  stage: publish
+  tags:
+    - nexcart-runner
+
+  script:
+    - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
+
+    - |
+      for image in \
+        api-gateway \
+        frontend \
+        notification-service \
+        order-service \
+        payment-service \
+        product-service \
+        user-service
+      do
+        echo "Publishing $image:1.0 to Nexus..."
+
+        docker tag \
+          "nexcart/$image:1.0" \
+          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+
+        docker push \
+          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+      done
+
+    - docker logout "$NEXUS_REGISTRY"

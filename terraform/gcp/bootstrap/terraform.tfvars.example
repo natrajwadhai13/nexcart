@@ -1,0 +1,7 @@
+project_id        = "YOUR-GCP-PROJECT-ID"
+region            = "asia-south1"
+bucket_location   = "ASIA-SOUTH1"
+state_bucket_name = "nexcart-terraform-state-REPLACE-ME"
+
+# Optional:
+# kms_key_name = "projects/PROJECT_ID/locations/asia-south1/keyRings/KEY_RING/cryptoKeys/KEY"

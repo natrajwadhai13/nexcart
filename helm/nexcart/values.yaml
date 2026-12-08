@@ -1,0 +1,132 @@
+namespace: nexcart
+
+images:
+  userService:
+    repository: nexcart/user-service
+    tag: "1.0"
+
+  productService:
+    repository: nexcart/product-service
+    tag: "1.0"
+
+  orderService:
+    repository: nexcart/order-service
+    tag: "1.0"
+
+  paymentService:
+    repository: nexcart/payment-service
+    tag: "1.1"
+
+  notificationService:
+    repository: nexcart/notification-service
+    tag: "1.0"
+
+  apiGateway:
+    repository: nexcart/api-gateway
+    tag: "1.0"
+
+  frontend:
+    repository: nexcart/frontend
+    tag: "1.0"
+
+postgres:
+  image: postgres
+  tag: "17"
+
+mysql:
+  image: mysql
+  tag: "8.4"
+
+mongodb:
+  image: mongo
+  tag: "8"
+
+redis:
+  image: redis
+  tag: "7"
+
+services:
+  userService:
+    port: 8081
+
+  productService:
+    port: 8082
+
+  orderService:
+    port: 8083
+
+  paymentService:
+    port: 8084
+
+  notificationService:
+    port: 8085
+
+  apiGateway:
+    port: 8080
+
+  frontend:
+    port: 80
+
+ingress:
+  enabled: true
+#  enabled: false
+  className: nginx
+
+releaseNote: "helm-upgrade-test-1"
+
+resources:
+  userService:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  productService:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+
+  orderService:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  paymentService:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  notificationService:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  apiGateway:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  frontend:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"

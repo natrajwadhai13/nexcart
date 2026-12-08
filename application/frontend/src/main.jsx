@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-const PRODUCT_API = "http://localhost:8082/api/products";
+// const PRODUCT_API = "http://localhost:8082/api/products";
+const PRODUCT_API = "/api/products";
 
 function App() {
   const [products, setProducts] = useState([]);

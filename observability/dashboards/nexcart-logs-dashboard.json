@@ -1,0 +1,15 @@
+{
+  "title": "NexCart Logs Monitoring",
+  "schemaVersion": 39,
+  "editable": true,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [],
+  "tags": [
+    "nexcart",
+    "observability",
+    "logs"
+  ]
+}

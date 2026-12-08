@@ -15,6 +15,10 @@ app.use("/api/users", createProxyMiddleware({
   pathRewrite: { "^/api/users": "/api/users" }
 }));
 
-app.listen(PORT, () => {
-  console.log(`NexCart API Gateway listening on ${PORT}`);
-});
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    console.log(`NexCart API Gateway listening on ${PORT}`);
+  });
+}
+
+export default app;

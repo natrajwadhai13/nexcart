@@ -21,3 +21,21 @@ Docker, Kubernetes, Helm, ArgoCD, Terraform, Ansible, GitLab CI/CD, Security and
 ## Local development
 
 See application/*/README.md for service-specific commands.
+
+## Git Workflow
+
+NexCart follows a Git-based development workflow:
+
+- `main` - stable production-ready branch
+- `develop` - integration branch
+- `feature/*` - feature development
+- `bugfix/*` - bug fixes
+
+
+========================
+
+pending task
+
+kubernets - 
+
+SecurityContext impimention pending
