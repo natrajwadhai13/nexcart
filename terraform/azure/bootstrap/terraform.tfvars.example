@@ -1,0 +1,4 @@
+location = "centralindia"
+
+# Must be globally unique, lowercase, and 3–24 characters
+storage_account_name = "stnexcarttfstate001"

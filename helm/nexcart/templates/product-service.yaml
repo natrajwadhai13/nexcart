@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+    spec:
+      serviceAccountName: nexcart-sa
+      containers:
+        - name: product-service
+          image: "{{ .Values.images.productService.repository }}:{{ .Values.images.productService.tag }}"
+          ports:
+            - containerPort: 8082
+
+          resources:
+            requests:
+              cpu: "{{ .Values.resources.productService.requests.cpu }}"
+              memory: "{{ .Values.resources.productService.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.resources.productService.limits.cpu }}"
+              memory: "{{ .Values.resources.productService.limits.memory }}"
+
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_PORT
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: nexcart-config
+                  key: MYSQL_DB
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MYSQL_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nexcart-secrets
+                  key: MYSQL_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 20
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+spec:
+  selector:
+    app: product-service
+  ports:
+    - port: 8082
+      targetPort: 8082

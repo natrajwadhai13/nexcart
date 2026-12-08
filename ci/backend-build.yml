@@ -1,0 +1,62 @@
+# =========================
+# Java Services
+# =========================
+
+user-service-build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+
+  script:
+    - cd application/user-service
+    - mvn clean package -DskipTests
+
+
+order-service-build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+
+  script:
+    - cd application/order-service
+    - mvn clean package -DskipTests
+
+# =========================
+# Node.js Services
+# =========================
+
+product-service-build:
+  stage: build
+  image: node:22
+
+  script:
+    - cd application/product-service
+    - npm ci
+
+
+api-gateway-build:
+  stage: build
+  image: node:22
+
+  script:
+    - cd application/api-gateway
+    - npm ci
+
+# =========================
+# Python Services
+# =========================
+
+payment-service-build:
+  stage: build
+  image: python:3.14
+
+  script:
+    - cd application/payment-service
+    - pip install --no-cache-dir -r requirements.txt
+
+
+notification-service-build:
+  stage: build
+  image: python:3.14
+
+  script:
+    - cd application/notification-service
+    - pip install --no-cache-dir -r requirements.txt

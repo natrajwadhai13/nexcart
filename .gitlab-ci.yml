@@ -1,0 +1,67 @@
+stages:
+  - validate
+  - test
+  - build
+#  - security
+  - publish
+  - plan
+  - deploy
+
+  
+# ============================================================
+# PIPELINE FILES
+# ============================================================
+
+include:
+  - local: 'ci/backend-build.yml'
+  - local: 'ci/frontend-build.yml'
+  - local: 'ci/docker-build.yml'
+  - local: 'ci/nexus-push.yml'
+  - local: 'ci/terraform.yml'
+
+  # Security - enable when required
+ # - local: 'ci/security.yml'
+
+  # SonarQube - enable when required
+ # - local: 'ci/quality.yml'
+
+
+# ============================================================
+# RUNNER TEST
+# ============================================================
+
+runner-test:
+  stage: validate
+  tags:
+    - nexcart-runner
+
+  script:
+    - echo "GitLab Runner is working"
+    - hostname
+    - whoami
+    - git --version
+
+
+# ============================================================
+# REPOSITORY VALIDATION
+# ============================================================
+
+validate:
+  stage: validate
+  image: alpine:latest
+
+  script:
+    - echo "Validating NexCart repository..."
+    - test -f README.md
+    - test -d application
+    - test -d docker
+    - test -d docs
+    - test -f docker/docker-compose.yml
+    - test -f application/user-service/pom.xml
+    - test -f application/order-service/pom.xml
+    - test -f application/product-service/package.json
+    - test -f application/api-gateway/package.json
+    - test -f application/frontend/package.json
+    - test -f application/payment-service/requirements.txt
+    - test -f application/notification-service/requirements.txt
+    - echo "NexCart repository validation completed successfully."

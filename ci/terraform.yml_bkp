@@ -1,0 +1,42 @@
+terraform_validate:
+  stage: validate
+  image:
+    name: hashicorp/terraform:1.13
+    entrypoint: [""]
+
+  parallel:
+    matrix:
+      - TF_CLOUD: "azure"
+        TF_ENV: "dev"
+      - TF_CLOUD: "aws"
+        TF_ENV: "dev"
+      - TF_CLOUD: "gcp"
+        TF_ENV: "dev"
+
+  script:
+    - cd terraform/${TF_CLOUD}/nexcart-infra
+    - terraform init -backend=false
+    - terraform fmt -check -recursive
+    - terraform validate
+
+
+terraform_plan:
+  stage: plan
+  image:
+    name: hashicorp/terraform:1.13
+    entrypoint: [""]
+
+  parallel:
+    matrix:
+      - TF_CLOUD: "azure"
+        TF_ENV: "dev"
+      - TF_CLOUD: "aws"
+        TF_ENV: "dev"
+      - TF_CLOUD: "gcp"
+        TF_ENV: "dev"
+
+  script:
+    - echo "Terraform plan will be enabled after cloud authentication and remote state are configured."
+  rules:
+    - when: manual
+      allow_failure: true

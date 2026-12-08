@@ -46,13 +46,17 @@ logs/
 Thumbs.db
 
 # =========================
-# Terraform
+# Terraform files
 # =========================
 **/.terraform/
 *.tfstate
 *.tfstate.*
 crash.log
 crash.*.log
+**/.terraform.lock.hcl
+**/terraform.tfvars
+**/*.tfplan
+
 
 # Terraform variable files may contain secrets
 *.tfvars
@@ -71,3 +75,24 @@ docker/volumes/
 *.temp
 *.bak
 
+
+nexcart-images.tar
+
+nexcart-images.tar
+
+=======================
+
+# Helm generated files
+helm/**/rendered.yaml
+
+
+# SSH keys
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+
+# OWASP Dependency-Check reports
+dependency-check-report/

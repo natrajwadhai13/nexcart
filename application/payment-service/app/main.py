@@ -9,7 +9,20 @@ app = FastAPI(
 )
 
 # MongoDB configuration
-MONGO_URI = "mongodb://nexcart:nexcart123@localhost:27017/?authSource=admin"
+# MONGO_URI = "mongodb://nexcart:nexcart123@localhost:27017/?authSource=admin"
+#client = MongoClient(MONGO_URI)
+
+import os
+
+MONGODB_HOST = os.getenv("MONGODB_HOST", "localhost")
+MONGODB_PORT = os.getenv("MONGODB_PORT", "27017")
+MONGODB_USERNAME = os.getenv("MONGODB_USERNAME", "nexcart")
+MONGODB_PASSWORD = os.getenv("MONGODB_PASSWORD", "nexcart123")
+
+MONGO_URI = (
+    f"mongodb://{MONGODB_USERNAME}:{MONGODB_PASSWORD}"
+    f"@{MONGODB_HOST}:{MONGODB_PORT}/?authSource=admin"
+)
 
 client = MongoClient(MONGO_URI)
 
