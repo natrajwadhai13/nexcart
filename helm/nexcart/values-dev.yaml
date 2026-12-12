@@ -33,4 +33,9 @@ ingress:
   enabled: false
   className: nginx
 
-releaseNote: "azure-aks-dev-deployment-v1"
+gateway:
+  enabled: true
+  className: approuting-istio
+
+releaseNote: "azure-aks-gateway-deployment-v1"
+# releaseNote: "azure-aks-dev-deployment-v1"

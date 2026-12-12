@@ -54,7 +54,7 @@ Thumbs.db
 crash.log
 crash.*.log
 **/.terraform.lock.hcl
-**/terraform.tfvars
+# **/terraform.tfvars
 **/*.tfplan
 
 

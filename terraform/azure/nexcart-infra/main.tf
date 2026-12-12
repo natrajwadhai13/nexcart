@@ -46,7 +46,7 @@ module "aks" {
 
   cluster_name       = "nexcart-${var.environment}-aks"
   kubernetes_version = null
-  node_count         = 1
+  node_count         = 2
   vm_size            = "Standard_D2s_v5"
 
   tags = var.tags
