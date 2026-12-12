@@ -212,7 +212,8 @@ terraform_bootstrap_azure:
       echo "Terraform backend bootstrap completed successfully."
 
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
       allow_failure: false
 
 
@@ -244,7 +245,8 @@ terraform_plan_azure:
     expire_in: 1 day
 
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
       allow_failure: false
 
 
@@ -270,7 +272,8 @@ terraform_apply_azure:
     - "terraform apply -auto-approve tfplan"
 
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
       allow_failure: false
 
 
