@@ -1,5 +1,8 @@
 nexus-push:
   stage: publish
+  allow_failure: true
+
+
   tags:
     - nexcart-runner
 
