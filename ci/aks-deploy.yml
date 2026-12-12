@@ -83,6 +83,11 @@ aks-deploy:
 
       echo "NexCart AKS deployment completed."
 
+#  rules:
+#    - when: manual
+#      allow_failure: false
+
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
       allow_failure: false

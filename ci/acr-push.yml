@@ -76,4 +76,8 @@ acr-push:
 
       echo "ACR image publishing completed."
 
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+      when: on_success
+
   allow_failure: false
