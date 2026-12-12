@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nexcart-certificate
+  namespace: nexcart-dev
+spec:
+  secretName: nexcart-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - nexcart-dev-natraj.centralindia.cloudapp.azure.com
