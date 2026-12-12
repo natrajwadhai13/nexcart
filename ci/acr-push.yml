@@ -1,0 +1,79 @@
+
+# ============================================================
+# Azure Container Registry Image Publishing
+# ============================================================
+
+acr-push:
+  stage: acr-publish
+
+  tags:
+    - nexcart-runner
+
+  needs:
+    - job: docker-build
+      artifacts: false
+
+    - job: terraform_apply_azure
+      artifacts: false
+
+  script:
+    - |
+      set -eu
+
+      export AZURE_CONFIG_DIR=$(mktemp -d)
+
+      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+      echo "Authenticating with Azure..."
+
+      az login --service-principal \
+        --username "$ARM_CLIENT_ID" \
+        --password="$ARM_CLIENT_SECRET" \
+        --tenant "$ARM_TENANT_ID" \
+        --output none
+
+      az account set --subscription "$ARM_SUBSCRIPTION_ID"
+
+      echo "Getting ACR login server..."
+
+      ACR_SERVER=$(az acr show \
+        --name "$ACR_NAME" \
+        --query loginServer \
+        --output tsv)
+
+      echo "Logging into Azure Container Registry..."
+
+      az acr login --name "$ACR_NAME"
+
+      echo "Publishing Docker images to ACR..."
+
+      for image in \
+        api-gateway \
+        frontend \
+        notification-service \
+        order-service \
+        payment-service \
+        product-service \
+        user-service
+      do
+        echo "Publishing $image:$IMAGE_TAG..."
+
+        docker tag \
+          "nexcart/$image:$IMAGE_TAG" \
+          "$ACR_SERVER/nexcart/$image:$IMAGE_TAG"
+
+        docker push \
+          "$ACR_SERVER/nexcart/$image:$IMAGE_TAG"
+      done
+
+      echo "Verifying ACR repositories..."
+
+      az acr repository list \
+        --name "$ACR_NAME" \
+        --output table
+
+      docker logout "$ACR_SERVER"
+
+      echo "ACR image publishing completed."
+
+  allow_failure: false
