@@ -22,7 +22,7 @@ aks-deploy:
       trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
 
       # ------------------------------------------------------
-      # Azure Authentication
+      # 01. Azure Authentication
       # ------------------------------------------------------
 
       echo "Authenticating with Azure..."
@@ -36,7 +36,7 @@ aks-deploy:
       az account set --subscription "$ARM_SUBSCRIPTION_ID"
 
       # ------------------------------------------------------
-      # Enable Gateway API and Application Routing
+      # 02. Enable Gateway API and Application Routing
       # ------------------------------------------------------
 
       echo "Enabling AKS Gateway API and Application Routing..."
@@ -49,7 +49,7 @@ aks-deploy:
         --output none
 
       # ------------------------------------------------------
-      # Configure AKS Credentials
+      # 03. Configure AKS Credentials
       # ------------------------------------------------------
 
       echo "Configuring AKS credentials..."
@@ -64,7 +64,7 @@ aks-deploy:
       kubectl get nodes
 
       # ------------------------------------------------------
-      # Verify Gateway API
+      # 04. Verify Gateway API
       # ------------------------------------------------------
 
       echo "Verifying Gateway API CRDs..."
@@ -83,7 +83,7 @@ aks-deploy:
       kubectl get gatewayclass
 
       # ------------------------------------------------------
-      # Validate Helm Chart
+      # 05. Validate Helm Chart
       # ------------------------------------------------------
 
       echo "Validating Helm chart..."
@@ -92,7 +92,7 @@ aks-deploy:
         -f "$HELM_CHART_PATH/values-dev.yaml"
 
       # ------------------------------------------------------
-      # Deploy NexCart Application
+      # 06. Deploy NexCart Application
       # ------------------------------------------------------
 
       echo "Deploying NexCart application..."
@@ -112,7 +112,7 @@ aks-deploy:
         --timeout 10m
 
       # ------------------------------------------------------
-      # Verify Helm Deployment
+      # 07. Verify Helm Deployment
       # ------------------------------------------------------
 
       echo "Verifying Helm deployment..."
@@ -123,7 +123,7 @@ aks-deploy:
         -n "$K8S_NAMESPACE"
 
       # ------------------------------------------------------
-      # Verify Kubernetes Resources
+      # 08. Verify Kubernetes Resources
       # ------------------------------------------------------
 
       echo "Verifying Kubernetes resources..."
@@ -136,7 +136,102 @@ aks-deploy:
 
       kubectl get gateway,httproute -n "$K8S_NAMESPACE"
 
-      echo "NexCart AKS deployment completed."
+      # ------------------------------------------------------
+      # 09. Wait for Gateway Public IP
+      # ------------------------------------------------------
+
+      echo "Waiting for Gateway Public IP..."
+
+      DNS_LABEL="nexcart-dev-natraj"
+      GATEWAY_IP=""
+
+      for attempt in $(seq 1 30)
+      do
+        GATEWAY_IP=$(kubectl get svc \
+          nexcart-gateway-approuting-istio \
+          -n "$K8S_NAMESPACE" \
+          -o jsonpath='{.status.loadBalancer.ingress[0].ip}' \
+          2>/dev/null || true)
+
+        if [ -n "$GATEWAY_IP" ]; then
+          break
+        fi
+
+        echo "Waiting for Gateway Public IP ($attempt/30)..."
+        sleep 10
+      done
+
+      if [ -z "$GATEWAY_IP" ]; then
+        echo "ERROR: Gateway Public IP is not available."
+        exit 1
+      fi
+
+      echo "Gateway Public IP: $GATEWAY_IP"
+
+      # ------------------------------------------------------
+      # 10. Identify Azure Public IP Resource
+      # ------------------------------------------------------
+
+      echo "Identifying Azure Public IP resource..."
+
+      NODE_RESOURCE_GROUP=$(az aks show \
+        --resource-group "$AZURE_RESOURCE_GROUP" \
+        --name "$AKS_NAME" \
+        --query nodeResourceGroup \
+        -o tsv)
+
+      PUBLIC_IP_NAME=$(az network public-ip list \
+        --resource-group "$NODE_RESOURCE_GROUP" \
+        --query "[?ipAddress=='$GATEWAY_IP'].name | [0]" \
+        -o tsv)
+
+      if [ -z "$PUBLIC_IP_NAME" ] || [ "$PUBLIC_IP_NAME" = "None" ]; then
+        echo "ERROR: Azure Public IP resource not found."
+        exit 1
+      fi
+
+      echo "Node Resource Group: $NODE_RESOURCE_GROUP"
+      echo "Public IP Resource: $PUBLIC_IP_NAME"
+
+      # ------------------------------------------------------
+      # 11. Configure Azure Public DNS
+      # ------------------------------------------------------
+
+      echo "Configuring Azure Public DNS..."
+
+      az network public-ip update \
+        --resource-group "$NODE_RESOURCE_GROUP" \
+        --name "$PUBLIC_IP_NAME" \
+        --dns-name "$DNS_LABEL" \
+        --output none
+
+      APPLICATION_FQDN=$(az network public-ip show \
+        --resource-group "$NODE_RESOURCE_GROUP" \
+        --name "$PUBLIC_IP_NAME" \
+        --query dnsSettings.fqdn \
+        -o tsv)
+
+      if [ -z "$APPLICATION_FQDN" ] || [ "$APPLICATION_FQDN" = "None" ]; then
+        echo "ERROR: Application DNS configuration failed."
+        exit 1
+      fi
+
+      # ------------------------------------------------------
+      # 12. Deployment Summary
+      # ------------------------------------------------------
+
+      echo "=================================================="
+      echo "NexCart AKS Deployment Completed"
+      echo "=================================================="
+      echo "Resource Group : $AZURE_RESOURCE_GROUP"
+      echo "AKS Cluster    : $AKS_NAME"
+      echo "Namespace      : $K8S_NAMESPACE"
+      echo "Helm Release   : $HELM_RELEASE_NAME"
+      echo "Image Tag      : $IMAGE_TAG"
+      echo "Public IP      : $GATEWAY_IP"
+      echo "Application URL: http://$APPLICATION_FQDN"
+      echo "Product API    : http://$APPLICATION_FQDN/api/products"
+      echo "=================================================="
 
   rules:
     - if: '$CI_COMMIT_BRANCH'
