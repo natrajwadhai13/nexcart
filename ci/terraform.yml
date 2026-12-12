@@ -1,3 +1,4 @@
+
 # ============================================================
 # Terraform CI/CD
 # NexCart - Azure / AWS / GCP
@@ -34,7 +35,189 @@ terraform_validate:
 
 
 # ============================================================
-# 2. AZURE TERRAFORM PLAN
+# 2. AZURE TERRAFORM BACKEND BOOTSTRAP
+# ============================================================
+
+terraform_bootstrap_azure:
+  stage: bootstrap
+
+  image:
+    name: mcr.microsoft.com/azure-cli:latest
+    entrypoint: [""]
+
+  variables:
+    TFSTATE_RG: "rg-nexcart-tfstate"
+    TFSTATE_SA: "stnexcarttfstate"
+    TFSTATE_CONTAINER: "tfstate"
+    AZURE_LOCATION: "centralindia"
+
+  resource_group: nexcart-azure-bootstrap
+
+  script:
+    - |
+      set -eu
+
+      echo "Authenticating with Azure..."
+
+      az login --service-principal \
+        --username "$ARM_CLIENT_ID" \
+        --password="$ARM_CLIENT_SECRET" \
+        --tenant "$ARM_TENANT_ID" \
+        --output none
+
+      az account set \
+        --subscription "$ARM_SUBSCRIPTION_ID"
+
+      # ------------------------------------------------------
+      # Check and Create Resource Group
+      # ------------------------------------------------------
+
+      echo "Checking Terraform backend resource group..."
+
+      RG_EXISTS=$(az group exists \
+        --name "$TFSTATE_RG")
+
+      if [ "$RG_EXISTS" = "false" ]; then
+
+        az group create \
+          --name "$TFSTATE_RG" \
+          --location "$AZURE_LOCATION" \
+          --output none
+
+        echo "Resource group created successfully."
+
+      else
+        echo "Resource group already exists."
+      fi
+
+      # ------------------------------------------------------
+      # Check and Create Storage Account
+      # ------------------------------------------------------
+
+      echo "Checking Terraform storage account..."
+
+      STORAGE_EXISTS=$(az storage account list \
+        --resource-group "$TFSTATE_RG" \
+        --query "[?name=='$TFSTATE_SA'].name | [0]" \
+        --output tsv)
+
+      if [ -z "$STORAGE_EXISTS" ]; then
+
+        az storage account create \
+          --name "$TFSTATE_SA" \
+          --resource-group "$TFSTATE_RG" \
+          --location "$AZURE_LOCATION" \
+          --sku Standard_LRS \
+          --kind StorageV2 \
+          --min-tls-version TLS1_2 \
+          --allow-blob-public-access false \
+          --output none
+
+        echo "Storage account created successfully."
+
+      else
+        echo "Storage account already exists."
+      fi
+
+      # ------------------------------------------------------
+      # Check and Create Blob Container
+      # ------------------------------------------------------
+
+      echo "Checking Terraform state container..."
+
+      CONTAINER_EXISTS=$(az storage container-rm list \
+        --storage-account "$TFSTATE_SA" \
+        --resource-group "$TFSTATE_RG" \
+        --query "[?name=='$TFSTATE_CONTAINER'].name | [0]" \
+        --output tsv)
+
+      if [ -z "$CONTAINER_EXISTS" ]; then
+
+        az storage container-rm create \
+          --storage-account "$TFSTATE_SA" \
+          --resource-group "$TFSTATE_RG" \
+          --name "$TFSTATE_CONTAINER" \
+          --output none
+
+        echo "State container created successfully."
+
+      else
+        echo "State container already exists."
+      fi
+
+      # ------------------------------------------------------
+      # Configure Backend Storage Permissions
+      # ------------------------------------------------------
+
+      echo "Checking Service Principal permissions..."
+
+      STORAGE_ID=$(az storage account show \
+        --name "$TFSTATE_SA" \
+        --resource-group "$TFSTATE_RG" \
+        --query id \
+        --output tsv)
+
+      CONTAINER_SCOPE="${STORAGE_ID}/blobServices/default/containers/${TFSTATE_CONTAINER}"
+
+      ROLE_EXISTS=$(az role assignment list \
+        --assignee "$ARM_CLIENT_ID" \
+        --scope "$CONTAINER_SCOPE" \
+        --include-inherited \
+        --query "[?roleDefinitionName=='Storage Blob Data Contributor'].id | [0]" \
+        --output tsv)
+
+      if [ -z "$ROLE_EXISTS" ]; then
+
+        az role assignment create \
+          --assignee "$ARM_CLIENT_ID" \
+          --role "Storage Blob Data Contributor" \
+          --scope "$CONTAINER_SCOPE" \
+          --output none
+
+        echo "Storage Blob Data Contributor role assigned."
+
+      else
+        echo "Required storage role already exists."
+      fi
+
+      # ------------------------------------------------------
+      # Verify Backend Access
+      # ------------------------------------------------------
+
+      echo "Verifying Terraform backend access..."
+
+      for attempt in $(seq 1 30); do
+
+        if az storage blob list \
+          --account-name "$TFSTATE_SA" \
+          --container-name "$TFSTATE_CONTAINER" \
+          --auth-mode login \
+          --output none; then
+
+          echo "Terraform backend access verified."
+          break
+
+        fi
+
+        if [ "$attempt" -eq 30 ]; then
+          echo "ERROR: Terraform backend is not accessible."
+          exit 1
+        fi
+
+        echo "Waiting for storage access and RBAC propagation..."
+        sleep 20
+
+      done
+
+      echo "Terraform backend bootstrap completed successfully."
+
+  rules:
+    - when: manual
+      allow_failure: false
+
+
+# ============================================================
+# 3. AZURE TERRAFORM PLAN
 # ============================================================
 
 terraform_plan_azure:
@@ -42,6 +225,10 @@ terraform_plan_azure:
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]
+
+  needs:
+    - job: terraform_bootstrap_azure
+      artifacts: false
 
   script:
     - "echo 'Terraform Plan - Azure'"
@@ -58,11 +245,11 @@ terraform_plan_azure:
 
   rules:
     - when: manual
-      allow_failure: true
+      allow_failure: false
 
 
 # ============================================================
-# 3. AZURE TERRAFORM APPLY
+# 4. AZURE TERRAFORM APPLY
 # ============================================================
 
 terraform_apply_azure:
@@ -88,7 +275,7 @@ terraform_apply_azure:
 
 
 # ============================================================
-# 4. AWS TERRAFORM PLAN
+# 5. AWS TERRAFORM PLAN
 # ============================================================
 
 terraform_plan_aws:
@@ -116,7 +303,7 @@ terraform_plan_aws:
 
 
 # ============================================================
-# 5. AWS TERRAFORM APPLY
+# 6. AWS TERRAFORM APPLY
 # ============================================================
 
 terraform_apply_aws:
@@ -142,7 +329,7 @@ terraform_apply_aws:
 
 
 # ============================================================
-# 6. GCP TERRAFORM PLAN
+# 7. GCP TERRAFORM PLAN
 # ============================================================
 
 terraform_plan_gcp:
@@ -170,7 +357,7 @@ terraform_plan_gcp:
 
 
 # ============================================================
-# 7. GCP TERRAFORM APPLY
+# 8. GCP TERRAFORM APPLY
 # ============================================================
 
 terraform_apply_gcp:

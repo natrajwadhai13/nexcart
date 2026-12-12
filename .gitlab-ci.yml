@@ -4,6 +4,7 @@ stages:
   - build
 #  - security
   - publish
+  - bootstrap
   - plan
   - deploy
 
