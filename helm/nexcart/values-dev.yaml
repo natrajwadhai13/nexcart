@@ -29,21 +29,17 @@ images:
     repository: nexcartdevacr.azurecr.io/nexcart/frontend
     tag: "v1.0.0"
 
-#ingress:
- # enabled: false
- # className: nginx
-
 ingress:
-  enabled: true
+  enabled: false
   className: nginx
-  host: nexcart-dev-natraj.centralindia.cloudapp.azure.com
-
-  tls:
-    enabled: false
 
 gateway:
   enabled: true
   className: approuting-istio
+  hostname: nexcart-dev-natraj.centralindia.cloudapp.azure.com
+
+  tls:
+    enabled: false
+    secretName: nexcart-tls
 
 releaseNote: "azure-aks-gateway-deployment-v1"
-# releaseNote: "azure-aks-dev-deployment-v1"
