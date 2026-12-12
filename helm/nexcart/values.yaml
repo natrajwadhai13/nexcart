@@ -68,14 +68,18 @@ services:
     port: 80
 
 ingress:
-  enabled: true
-#  enabled: false
+  enabled: false
   className: nginx
 
 gateway:
   enabled: false
   className: approuting-istio
-  
+  hostname: ""
+
+  tls:
+    enabled: false
+    secretName: nexcart-tls
+
 releaseNote: "helm-upgrade-test-1"
 
 resources:
