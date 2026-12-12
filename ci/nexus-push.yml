@@ -1,7 +1,12 @@
+
+# ============================================================
+# Nexus Docker Image Publishing
+# ============================================================
+
 nexus-push:
   stage: publish
-  allow_failure: true
 
+  allow_failure: true
 
   tags:
     - nexcart-runner
@@ -19,14 +24,14 @@ nexus-push:
         product-service \
         user-service
       do
-        echo "Publishing $image:1.0 to Nexus..."
+        echo "Publishing $image:$IMAGE_TAG to Nexus..."
 
         docker tag \
-          "nexcart/$image:1.0" \
-          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+          "nexcart/$image:$IMAGE_TAG" \
+          "$NEXUS_REGISTRY/nexcart/$image:$IMAGE_TAG"
 
         docker push \
-          "$NEXUS_REGISTRY/nexcart/$image:1.0"
+          "$NEXUS_REGISTRY/nexcart/$image:$IMAGE_TAG"
       done
 
     - docker logout "$NEXUS_REGISTRY"

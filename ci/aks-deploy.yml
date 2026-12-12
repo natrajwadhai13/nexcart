@@ -1,0 +1,88 @@
+
+# ============================================================
+# Azure AKS Application Deployment
+# ============================================================
+
+aks-deploy:
+  stage: deploy
+
+  tags:
+    - nexcart-runner
+
+  needs:
+    - job: acr-push
+      artifacts: false
+
+  script:
+    - |
+      set -eu
+
+      export AZURE_CONFIG_DIR=$(mktemp -d)
+      export KUBECONFIG="$AZURE_CONFIG_DIR/kubeconfig"
+
+      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+      echo "Authenticating with Azure..."
+
+      az login --service-principal \
+        --username "$ARM_CLIENT_ID" \
+        --password="$ARM_CLIENT_SECRET" \
+        --tenant "$ARM_TENANT_ID" \
+        --output none
+
+      az account set --subscription "$ARM_SUBSCRIPTION_ID"
+
+      echo "Configuring AKS credentials..."
+
+      az aks get-credentials \
+        --resource-group "$AZURE_RESOURCE_GROUP" \
+        --name "$AKS_NAME" \
+        --overwrite-existing
+
+      echo "Verifying AKS connectivity..."
+
+      kubectl get nodes
+
+      echo "Validating Helm chart..."
+
+      helm lint "$HELM_CHART_PATH" \
+        -f "$HELM_CHART_PATH/values-dev.yaml"
+
+      echo "Deploying NexCart application..."
+
+      helm upgrade --install "$HELM_RELEASE_NAME" "$HELM_CHART_PATH" \
+        --namespace "$K8S_NAMESPACE" \
+        --create-namespace \
+        -f "$HELM_CHART_PATH/values-dev.yaml" \
+        --set-string images.userService.tag="$IMAGE_TAG" \
+        --set-string images.productService.tag="$IMAGE_TAG" \
+        --set-string images.orderService.tag="$IMAGE_TAG" \
+        --set-string images.paymentService.tag="$IMAGE_TAG" \
+        --set-string images.notificationService.tag="$IMAGE_TAG" \
+        --set-string images.apiGateway.tag="$IMAGE_TAG" \
+        --set-string images.frontend.tag="$IMAGE_TAG" \
+        --wait \
+        --timeout 10m
+
+      echo "Verifying Helm deployment..."
+
+      helm list -n "$K8S_NAMESPACE"
+
+      helm status "$HELM_RELEASE_NAME" \
+        -n "$K8S_NAMESPACE"
+
+      echo "Verifying Kubernetes resources..."
+
+      kubectl get pods -n "$K8S_NAMESPACE" -o wide
+
+      kubectl get deployments -n "$K8S_NAMESPACE"
+
+      kubectl get svc -n "$K8S_NAMESPACE"
+
+      kubectl get gateway,httproute -n "$K8S_NAMESPACE"
+
+      echo "NexCart AKS deployment completed."
+
+  rules:
+    - when: manual
+      allow_failure: false
