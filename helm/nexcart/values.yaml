@@ -72,6 +72,10 @@ ingress:
 #  enabled: false
   className: nginx
 
+gateway:
+  enabled: false
+  className: approuting-istio
+  
 releaseNote: "helm-upgrade-test-1"
 
 resources:
