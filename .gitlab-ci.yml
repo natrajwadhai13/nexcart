@@ -16,14 +16,14 @@ include:
   - local: 'ci/backend-build.yml'
   - local: 'ci/frontend-build.yml'
   - local: 'ci/docker-build.yml'
-  - local: 'ci/nexus-push.yml'
+ # - local: 'ci/nexus-push.yml'
   - local: 'ci/terraform.yml'
 
   # Security - enable when required
  # - local: 'ci/security.yml'
 
   # SonarQube - enable when required
- # - local: 'ci/quality.yml'
+  - local: 'ci/quality.yml'
 
 
 # ============================================================
