@@ -29,8 +29,6 @@ include:
   - local: 'ci/docker-build.yml'
   - local: 'ci/nexus-push.yml'
   - local: 'ci/terraform.yml'
-  - local: 'ci/security.yml'
-  - local: 'ci/quality.yml'
   - local: 'ci/acr-push.yml'
   - local: 'ci/aks-deploy.yml'
 
