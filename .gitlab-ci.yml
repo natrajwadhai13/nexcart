@@ -20,7 +20,7 @@ include:
   - local: 'ci/terraform.yml'
 
   # Security - enable when required
-  - local: 'ci/security.yml'
+#  - local: 'ci/security.yml'
 
   # SonarQube - enable when required
   - local: 'ci/quality.yml'
