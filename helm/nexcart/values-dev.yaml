@@ -1,0 +1,36 @@
+namespace: nexcart-dev
+
+images:
+  userService:
+    repository: nexcartdevacr.azurecr.io/nexcart/user-service
+    tag: "v1.0.0"
+
+  productService:
+    repository: nexcartdevacr.azurecr.io/nexcart/product-service
+    tag: "v1.0.0"
+
+  orderService:
+    repository: nexcartdevacr.azurecr.io/nexcart/order-service
+    tag: "v1.0.0"
+
+  paymentService:
+    repository: nexcartdevacr.azurecr.io/nexcart/payment-service
+    tag: "v1.0.0"
+
+  notificationService:
+    repository: nexcartdevacr.azurecr.io/nexcart/notification-service
+    tag: "v1.0.0"
+
+  apiGateway:
+    repository: nexcartdevacr.azurecr.io/nexcart/api-gateway
+    tag: "v1.0.0"
+
+  frontend:
+    repository: nexcartdevacr.azurecr.io/nexcart/frontend
+    tag: "v1.0.0"
+
+ingress:
+  enabled: false
+  className: nginx
+
+releaseNote: "azure-aks-dev-deployment-v1"
