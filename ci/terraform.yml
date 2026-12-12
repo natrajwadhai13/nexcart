@@ -253,7 +253,7 @@ terraform_plan_azure:
 # ============================================================
 
 terraform_apply_azure:
-  stage: deploy
+  stage: infrastructure
   image:
     name: hashicorp/terraform:1.13
     entrypoint: [""]

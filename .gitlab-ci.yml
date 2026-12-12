@@ -6,9 +6,19 @@ stages:
   - publish
   - bootstrap
   - plan
+  - infrastructure
+  - acr-publish
   - deploy
 
-  
+variables:
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  AZURE_RESOURCE_GROUP: "rg-nexcart-dev"
+  AKS_NAME: "nexcart-dev-aks"
+  ACR_NAME: "nexcartdevacr"
+  K8S_NAMESPACE: "nexcart-dev"
+  HELM_CHART_PATH: "helm/nexcart"
+  HELM_RELEASE_NAME: "nexcart"
+
 # ============================================================
 # PIPELINE FILES
 # ============================================================
@@ -19,6 +29,10 @@ include:
   - local: 'ci/docker-build.yml'
   - local: 'ci/nexus-push.yml'
   - local: 'ci/terraform.yml'
+  - local: 'ci/security.yml'
+  - local: 'ci/quality.yml'
+  - local: 'ci/acr-push.yml'
+  - local: 'ci/aks-deploy.yml'
 
   # Security - enable when required
 #  - local: 'ci/security.yml'
