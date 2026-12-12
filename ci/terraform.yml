@@ -247,7 +247,7 @@ terraform_plan_azure:
   rules:
     - if: '$CI_COMMIT_BRANCH'
       when: manual
-      allow_failure: falsee
+      allow_failure: false
 
 
 # ============================================================
