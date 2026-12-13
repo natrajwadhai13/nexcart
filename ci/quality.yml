@@ -1,8 +1,9 @@
 # ============================================================
-# NEXCART CODE QUALITY PIPELINE
+# NexCart SonarQube Code Quality Pipeline
 # ============================================================
 
 sonarqube:
+
   stage: security
 
   tags:
@@ -10,10 +11,37 @@ sonarqube:
 
   allow_failure: true
 
-  script:
-    - /opt/sonar-scanner/bin/sonar-scanner
-      -Dsonar.host.url=http://192.168.16.131:9000
-      -Dsonar.login="$SONAR_TOKEN"
+  variables:
+    GIT_DEPTH: "0"
 
-      # Quality Gate enforcement intentionally disabled
-      # -Dsonar.qualitygate.wait=true
+  script:
+    - |
+      set -eu
+
+      : "${SONAR_HOST_URL:?SONAR_HOST_URL is required}"
+      : "${SONAR_TOKEN:?SONAR_TOKEN is required}"
+      : "${SONAR_SCANNER_IMAGE:?SONAR_SCANNER_IMAGE is required}"
+
+      echo "Checking SonarQube connectivity..."
+
+      curl -fsS "$SONAR_HOST_URL/api/system/status"
+
+      echo ""
+
+      echo "Running SonarQube analysis..."
+
+      docker run --rm \
+        --network host \
+        --user "$(id -u):$(id -g)" \
+        -e SONAR_HOST_URL \
+        -e SONAR_TOKEN \
+        -e SONAR_USER_HOME=/tmp/.sonar \
+        -v "$CI_PROJECT_DIR:/usr/src" \
+        -w /usr/src \
+        "$SONAR_SCANNER_IMAGE" \
+        -Dsonar.qualitygate.wait=true \
+        -Dsonar.qualitygate.timeout=300
+
+  rules:
+    - if: '$ENABLE_SONARQUBE == "true"'
+      when: on_success

@@ -1,80 +1,178 @@
+# ============================================================
+# NexCart Enterprise DevSecOps Pipeline
+# ============================================================
+
 stages:
   - validate
   - test
   - build
-#  - security
+  - security
   - publish
   - bootstrap
   - plan
   - infrastructure
   - acr-publish
   - deploy
+  - monitoring
+
+# ============================================================
+# Default Runner Configuration
+# ============================================================
+
+default:
+  tags:
+    - nexcart-runner
+
+# ============================================================
+# Global Variables
+# ============================================================
 
 variables:
+
+  # Cloud Deployment
+  DEPLOY_CLOUD: "azure"
+
+  # Docker Images
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
+  # Azure Infrastructure
   AZURE_RESOURCE_GROUP: "rg-nexcart-dev"
   AKS_NAME: "nexcart-dev-aks"
   ACR_NAME: "nexcartdevacr"
+
+  # Kubernetes and Helm
   K8S_NAMESPACE: "nexcart-dev"
   HELM_CHART_PATH: "helm/nexcart"
   HELM_RELEASE_NAME: "nexcart"
 
+  # Code Quality
+  ENABLE_SONARQUBE: "true"
+  SONAR_SCANNER_IMAGE: "sonarsource/sonar-scanner-cli:latest"
+
+  # Security Scanning
+  ENABLE_SECURITY_SCAN: "true"
+  ENABLE_DEPENDENCY_CHECK: "false"
+  ENABLE_ZAP: "false"
+
+  # Nexus Publishing
+  ENABLE_NEXUS: "false"
+
 # ============================================================
-# PIPELINE FILES
+# Pipeline Includes
 # ============================================================
 
 include:
   - local: 'ci/backend-build.yml'
   - local: 'ci/frontend-build.yml'
   - local: 'ci/docker-build.yml'
+  - local: 'ci/quality.yml'
+  - local: 'ci/security.yml'
   - local: 'ci/nexus-push.yml'
   - local: 'ci/terraform.yml'
   - local: 'ci/acr-push.yml'
   - local: 'ci/aks-deploy.yml'
-
-  # Security - enable when required
-#  - local: 'ci/security.yml'
-
-  # SonarQube - enable when required
- # - local: 'ci/quality.yml'
-
+  - local: 'ci/observability.yml'
 
 # ============================================================
-# RUNNER TEST
+# Runner Verification
 # ============================================================
 
 runner-test:
+
   stage: validate
-  tags:
-    - nexcart-runner
 
   script:
-    - echo "GitLab Runner is working"
+    - echo "Verifying GitLab Runner..."
+
     - hostname
     - whoami
     - git --version
+    - docker --version
+    - terraform version
+    - az version
+    - kubectl version --client
+    - helm version
 
+    - docker info > /dev/null
+
+    - echo "GitLab Runner verification completed."
 
 # ============================================================
-# REPOSITORY VALIDATION
+# Repository Validation
 # ============================================================
 
 validate:
+
   stage: validate
-  image: alpine:latest
 
   script:
+
     - echo "Validating NexCart repository..."
+
     - test -f README.md
     - test -d application
     - test -d docker
     - test -d docs
+    - test -d observability
+
+    # Application Files
+
     - test -f docker/docker-compose.yml
+
     - test -f application/user-service/pom.xml
     - test -f application/order-service/pom.xml
+
     - test -f application/product-service/package.json
     - test -f application/api-gateway/package.json
     - test -f application/frontend/package.json
+
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
+
+    # Kubernetes Secrets
+
+    - test -f ci/create-k8s-secrets.sh
+    - bash -n ci/create-k8s-secrets.sh
+
+    # SSL/TLS
+
+    - test -f kubernetes/cert-manager/01-clusterissuer-staging.yaml
+    - test -f kubernetes/cert-manager/02-clusterissuer-prod.yaml
+    - test -f kubernetes/cert-manager/03-certificate-staging.yaml
+    - test -f kubernetes/cert-manager/04-certificate.yaml
+
+    - test -f helm/nexcart/templates/https-redirect.yaml
+
+    # Observability
+
+    - test -f observability/values/monitoring-values.yaml
+    - test -f observability/alerts/alert-rules.yaml
+    - test -f observability/install-observability.sh
+    - test -f observability/uninstall-observability.sh
+
+    - bash -n observability/install-observability.sh
+    - bash -n observability/uninstall-observability.sh
+
+    # Helm Validation
+
+    - helm lint "$HELM_CHART_PATH" -f "$HELM_CHART_PATH/values-dev.yaml"
+
+    - |
+      helm template "$HELM_RELEASE_NAME" \
+        "$HELM_CHART_PATH" \
+        --namespace "$K8S_NAMESPACE" \
+        -f "$HELM_CHART_PATH/values-dev.yaml" \
+        --set gateway.tls.enabled=false \
+        --set gateway.tls.redirectEnabled=false \
+        > /dev/null
+
+    - |
+      helm template "$HELM_RELEASE_NAME" \
+        "$HELM_CHART_PATH" \
+        --namespace "$K8S_NAMESPACE" \
+        -f "$HELM_CHART_PATH/values-dev.yaml" \
+        --set gateway.tls.enabled=true \
+        --set gateway.tls.redirectEnabled=true \
+        > /dev/null
+
     - echo "NexCart repository validation completed successfully."

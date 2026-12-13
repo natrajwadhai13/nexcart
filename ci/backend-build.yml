@@ -1,62 +1,111 @@
-# =========================
+# ============================================================
+# NexCart Backend Build and Testing
+# ============================================================
+
+# ------------------------------------------------------------
 # Java Services
-# =========================
+# ------------------------------------------------------------
+
+.java-build:
+  stage: build
+
+  tags:
+    - nexcart-runner
+
+  script:
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e MAVEN_CONFIG=/tmp/.m2 \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        maven:3.9-eclipse-temurin-21 \
+        mvn -Duser.home=/tmp clean verify
+
+  artifacts:
+    paths:
+      - application/$SERVICE_NAME/target/classes/
+
+    expire_in: 1 day
 
 user-service-build:
-  stage: build
-  image: maven:3.9-eclipse-temurin-21
+  extends: .java-build
 
-  script:
-    - cd application/user-service
-    - mvn clean package -DskipTests
-
+  variables:
+    SERVICE_NAME: "user-service"
 
 order-service-build:
+  extends: .java-build
+
+  variables:
+    SERVICE_NAME: "order-service"
+
+
+# ------------------------------------------------------------
+# Node.js Services
+# ------------------------------------------------------------
+
+.node-build:
   stage: build
-  image: maven:3.9-eclipse-temurin-21
+
+  tags:
+    - nexcart-runner
 
   script:
-    - cd application/order-service
-    - mvn clean package -DskipTests
-
-# =========================
-# Node.js Services
-# =========================
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        node:22 \
+        sh -c 'npm ci'
 
 product-service-build:
-  stage: build
-  image: node:22
+  extends: .node-build
 
-  script:
-    - cd application/product-service
-    - npm ci
-
+  variables:
+    SERVICE_NAME: "product-service"
 
 api-gateway-build:
+  extends: .node-build
+
+  variables:
+    SERVICE_NAME: "api-gateway"
+
+# ------------------------------------------------------------
+# Python Services
+# ------------------------------------------------------------
+
+.python-build:
   stage: build
-  image: node:22
+
+  tags:
+    - nexcart-runner
 
   script:
-    - cd application/api-gateway
-    - npm ci
-
-# =========================
-# Python Services
-# =========================
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        python:3.14-slim \
+        sh -c '
+          python -m venv /tmp/venv &&
+          /tmp/venv/bin/pip install --no-cache-dir -r requirements.txt &&
+          /tmp/venv/bin/pip check &&
+          /tmp/venv/bin/python -m compileall -q .
+        '
 
 payment-service-build:
-  stage: build
-  image: python:3.14
+  extends: .python-build
 
-  script:
-    - cd application/payment-service
-    - pip install --no-cache-dir -r requirements.txt
-
+  variables:
+    SERVICE_NAME: "payment-service"
 
 notification-service-build:
-  stage: build
-  image: python:3.14
+  extends: .python-build
 
-  script:
-    - cd application/notification-service
-    - pip install --no-cache-dir -r requirements.txt
+  variables:
+    SERVICE_NAME: "notification-service"

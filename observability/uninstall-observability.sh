@@ -1,29 +1,127 @@
 #!/bin/bash
 
-set -e
+set -euo pipefail
+
+# ============================================================
+# NexCart Observability Cleanup
+# ============================================================
 
 NAMESPACE="monitoring"
+RELEASE_NAME="monitoring"
 
-echo "Checking monitoring namespace..."
+echo "Current Kubernetes context:"
+
+kubectl config current-context
+
+echo "Target namespace: $NAMESPACE"
+
+# ------------------------------------------------------------
+# 01. Verify Namespace
+# ------------------------------------------------------------
 
 if ! kubectl get namespace "$NAMESPACE" >/dev/null 2>&1; then
-    echo "Monitoring namespace does not exist."
+    echo "Monitoring namespace does not exist or is inaccessible."
+    exit 1
+fi
+
+# ------------------------------------------------------------
+# 02. Confirm Cleanup
+# ------------------------------------------------------------
+
+echo "WARNING: This will remove the NexCart monitoring stack."
+echo "Persistent volumes will be retained by default."
+
+read -rp "Type DELETE to continue: " CONFIRM
+
+if [[ "$CONFIRM" != "DELETE" ]]; then
+    echo "Cleanup cancelled."
     exit 0
 fi
 
-echo "Removing Alloy..."
-helm uninstall alloy -n "$NAMESPACE" || true
+# ------------------------------------------------------------
+# 03. Remove Custom Alert Rules
+# ------------------------------------------------------------
 
-echo "Removing Loki..."
-helm uninstall loki -n "$NAMESPACE" || true
+if kubectl api-resources \
+    --api-group=monitoring.coreos.com \
+    -o name | grep -qx 'prometheusrules.monitoring.coreos.com'
+then
+    kubectl delete prometheusrule nexcart-alert-rules \
+        -n "$NAMESPACE" \
+        --ignore-not-found=true
+fi
 
-echo "Removing Prometheus and Grafana..."
-helm uninstall monitoring -n "$NAMESPACE" || true
+# ------------------------------------------------------------
+# 04. Uninstall Alloy
+# ------------------------------------------------------------
 
-echo "Removing remaining monitoring resources..."
-kubectl delete prometheusrule --all -n "$NAMESPACE" --ignore-not-found=true
+if helm status alloy -n "$NAMESPACE" >/dev/null 2>&1; then
+    helm uninstall alloy \
+        -n "$NAMESPACE" \
+        --wait \
+        --timeout 5m
+fi
 
-echo "Deleting monitoring namespace..."
-kubectl delete namespace "$NAMESPACE"
+# ------------------------------------------------------------
+# 05. Uninstall Loki
+# ------------------------------------------------------------
 
-echo "Observability stack decommissioned successfully."
+if helm status loki -n "$NAMESPACE" >/dev/null 2>&1; then
+    helm uninstall loki \
+        -n "$NAMESPACE" \
+        --wait \
+        --timeout 5m
+fi
+
+# ------------------------------------------------------------
+# 06. Uninstall Monitoring Stack
+# ------------------------------------------------------------
+
+if helm status "$RELEASE_NAME" \
+    -n "$NAMESPACE" >/dev/null 2>&1
+then
+    helm uninstall "$RELEASE_NAME" \
+        -n "$NAMESPACE" \
+        --wait \
+        --timeout 5m
+fi
+
+# ------------------------------------------------------------
+# 07. Optional Persistent Data Cleanup
+# ------------------------------------------------------------
+
+echo "Remaining monitoring resources:"
+
+kubectl get all -n "$NAMESPACE"
+
+kubectl get pvc -n "$NAMESPACE"
+
+echo "WARNING: Namespace deletion removes remaining monitoring data."
+
+read -rp "Type PURGE to delete namespace and remaining data: " PURGE
+
+if [[ "$PURGE" == "PURGE" ]]; then
+
+    kubectl delete namespace "$NAMESPACE" \
+        --ignore-not-found=true \
+        --timeout=300s
+
+    echo "Monitoring namespace deleted."
+
+else
+
+    echo "Monitoring namespace retained."
+
+fi
+
+# ------------------------------------------------------------
+# 08. Cleanup Summary
+# ------------------------------------------------------------
+
+kubectl get namespaces
+
+kubectl get pv
+
+echo "=================================================="
+echo "NexCart Observability Cleanup Completed"
+echo "=================================================="

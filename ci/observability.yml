@@ -1,0 +1,125 @@
+# ============================================================
+# NexCart Azure AKS Observability Deployment
+# ============================================================
+
+observability-deploy:
+
+  stage: monitoring
+
+  tags:
+    - nexcart-runner
+
+  needs:
+    - job: aks-deploy
+      artifacts: false
+
+  timeout: 45m
+
+  resource_group: nexcart-azure-dev
+
+  script:
+    - |
+      set -eu
+
+      export AZURE_CONFIG_DIR=$(mktemp -d)
+      export KUBECONFIG="$AZURE_CONFIG_DIR/kubeconfig"
+
+      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+      # ------------------------------------------------------
+      # 01. Validate Required Variables
+      # ------------------------------------------------------
+
+      : "${ARM_CLIENT_ID:?ARM_CLIENT_ID is required}"
+      : "${ARM_CLIENT_SECRET:?ARM_CLIENT_SECRET is required}"
+      : "${ARM_TENANT_ID:?ARM_TENANT_ID is required}"
+      : "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID is required}"
+
+      : "${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}"
+      : "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}"
+      : "${MONITORING_CHART_VERSION:?MONITORING_CHART_VERSION is required}"
+
+      # ------------------------------------------------------
+      # 02. Azure Authentication
+      # ------------------------------------------------------
+
+      echo "Authenticating with Azure..."
+
+      az login --service-principal \
+        --username "$ARM_CLIENT_ID" \
+        --password="$ARM_CLIENT_SECRET" \
+        --tenant "$ARM_TENANT_ID" \
+        --output none
+
+      az account set \
+        --subscription "$ARM_SUBSCRIPTION_ID"
+
+      # ------------------------------------------------------
+      # 03. Configure AKS Credentials
+      # ------------------------------------------------------
+
+      echo "Configuring AKS credentials..."
+
+      az aks get-credentials \
+        --resource-group "$AZURE_RESOURCE_GROUP" \
+        --name "$AKS_NAME" \
+        --overwrite-existing
+
+      kubectl config current-context
+
+      kubectl get nodes
+
+      # ------------------------------------------------------
+      # 04. Verify NexCart Application
+      # ------------------------------------------------------
+
+      echo "Verifying NexCart application..."
+
+      kubectl get namespace "$K8S_NAMESPACE"
+
+      kubectl get pods -n "$K8S_NAMESPACE"
+
+      kubectl get deployments -n "$K8S_NAMESPACE"
+
+      kubectl get storageclass
+
+      # ------------------------------------------------------
+      # 05. Deploy Monitoring Stack
+      # ------------------------------------------------------
+
+      echo "Deploying observability stack..."
+
+      bash observability/install-observability.sh
+
+      # ------------------------------------------------------
+      # 06. Final Monitoring Verification
+      # ------------------------------------------------------
+
+      kubectl get pods -n monitoring
+
+      kubectl get svc -n monitoring
+
+      kubectl get pvc -n monitoring
+
+      kubectl get prometheusrule nexcart-alert-rules \
+        -n monitoring
+
+      # ------------------------------------------------------
+      # 07. Deployment Summary
+      # ------------------------------------------------------
+
+      echo "=================================================="
+      echo "NexCart Observability Deployment Completed"
+      echo "=================================================="
+      echo "AKS Cluster   : $AKS_NAME"
+      echo "Namespace     : monitoring"
+      echo "Prometheus    : Enabled"
+      echo "Grafana       : Enabled"
+      echo "Alertmanager  : Enabled"
+      echo "Custom Alerts : Configured"
+      echo "=================================================="
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
+      allow_failure: true

@@ -1,4 +1,3 @@
-
 # ============================================================
 # Terraform CI/CD
 # NexCart - Azure / AWS / GCP
@@ -10,9 +9,8 @@
 
 terraform_validate:
   stage: validate
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
 
   parallel:
     matrix:
@@ -29,7 +27,7 @@ terraform_validate:
     - "echo Environment: ${TF_ENV}"
     - "cd terraform/${TF_CLOUD}/nexcart-infra"
     - "terraform version"
-    - "terraform init -backend=false"
+    - "terraform init -backend=false -input=false"
     - "terraform fmt -check -recursive"
     - "terraform validate"
 
@@ -41,9 +39,8 @@ terraform_validate:
 terraform_bootstrap_azure:
   stage: bootstrap
 
-  image:
-    name: mcr.microsoft.com/azure-cli:latest
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
 
   variables:
     TFSTATE_RG: "rg-nexcart-tfstate"
@@ -55,7 +52,10 @@ terraform_bootstrap_azure:
 
   script:
     - |
-      set -eu
+      set -euo pipefail
+
+      export AZURE_CONFIG_DIR=$(mktemp -d)
+      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
 
       echo "Authenticating with Azure..."
 
@@ -212,7 +212,7 @@ terraform_bootstrap_azure:
       echo "Terraform backend bootstrap completed successfully."
 
   rules:
-    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
       when: manual
       allow_failure: false
 
@@ -223,29 +223,31 @@ terraform_bootstrap_azure:
 
 terraform_plan_azure:
   stage: plan
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
 
   needs:
     - job: terraform_bootstrap_azure
       artifacts: false
 
+  resource_group: nexcart-azure-dev
+
   script:
     - "echo 'Terraform Plan - Azure'"
     - "cd terraform/azure/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
+    - "terraform init -input=false"
+    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-azure-dev"
     paths:
       - terraform/azure/nexcart-infra/tfplan
     expire_in: 1 day
+    access: maintainer
 
   rules:
-    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
       when: manual
       allow_failure: false
 
@@ -256,23 +258,24 @@ terraform_plan_azure:
 
 terraform_apply_azure:
   stage: infrastructure
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
 
   needs:
     - job: terraform_plan_azure
       artifacts: true
 
+  resource_group: nexcart-azure-dev
+
   script:
     - "echo 'Terraform Apply - Azure'"
     - "cd terraform/azure/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform apply -auto-approve tfplan"
+    - "terraform init -input=false"
+    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
 
   rules:
-    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
       when: manual
       allow_failure: false
 
@@ -283,26 +286,29 @@ terraform_apply_azure:
 
 terraform_plan_aws:
   stage: plan
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
+
+  resource_group: nexcart-aws-dev
 
   script:
     - "echo 'Terraform Plan - AWS'"
     - "cd terraform/aws/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
+    - "terraform init -input=false"
+    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-aws-dev"
     paths:
       - terraform/aws/nexcart-infra/tfplan
     expire_in: 1 day
+    access: maintainer
 
   rules:
-    - when: manual
-      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "aws"'
+      when: manual
+      allow_failure: false
 
 
 # ============================================================
@@ -310,24 +316,26 @@ terraform_plan_aws:
 # ============================================================
 
 terraform_apply_aws:
-  stage: deploy
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  stage: infrastructure
+  tags:
+    - nexcart-runner
 
   needs:
     - job: terraform_plan_aws
       artifacts: true
 
+  resource_group: nexcart-aws-dev
+
   script:
     - "echo 'Terraform Apply - AWS'"
     - "cd terraform/aws/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform apply -auto-approve tfplan"
+    - "terraform init -input=false"
+    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
 
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "aws"'
+      when: manual
       allow_failure: false
 
 
@@ -337,26 +345,29 @@ terraform_apply_aws:
 
 terraform_plan_gcp:
   stage: plan
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  tags:
+    - nexcart-runner
+
+  resource_group: nexcart-gcp-dev
 
   script:
     - "echo 'Terraform Plan - GCP'"
     - "cd terraform/gcp/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform plan -var-file=environments/dev.tfvars -out=tfplan"
+    - "terraform init -input=false"
+    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
 
   artifacts:
     name: "terraform-plan-gcp-dev"
     paths:
       - terraform/gcp/nexcart-infra/tfplan
     expire_in: 1 day
+    access: maintainer
 
   rules:
-    - when: manual
-      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "gcp"'
+      when: manual
+      allow_failure: false
 
 
 # ============================================================
@@ -364,22 +375,24 @@ terraform_plan_gcp:
 # ============================================================
 
 terraform_apply_gcp:
-  stage: deploy
-  image:
-    name: hashicorp/terraform:1.13
-    entrypoint: [""]
+  stage: infrastructure
+  tags:
+    - nexcart-runner
 
   needs:
     - job: terraform_plan_gcp
       artifacts: true
 
+  resource_group: nexcart-gcp-dev
+
   script:
     - "echo 'Terraform Apply - GCP'"
     - "cd terraform/gcp/nexcart-infra"
     - "terraform version"
-    - "terraform init"
-    - "terraform apply -auto-approve tfplan"
+    - "terraform init -input=false"
+    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
 
   rules:
-    - when: manual
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "gcp"'
+      when: manual
       allow_failure: false

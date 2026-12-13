@@ -17,9 +17,8 @@ ACR_NAME="nexcartdevacr"
 NAMESPACE="nexcart-dev"
 RELEASE_NAME="nexcart"
 
-#TF_DIR="$HOME/nexcart/terraform/azure/nexcart-infra"
-
-TF_DIR="/home/gitlab-runner/builds/bjzwTkoyf/0/natrajwadhai13/nexcart/terraform/azure/nexcart-infra"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TF_DIR="${TF_DIR:-$SCRIPT_DIR/../terraform/azure/nexcart-infra}"
 
 # ------------------------------------------------------------
 # 02. Confirmation
@@ -80,8 +79,14 @@ fi
 echo "Initializing Terraform..."
 
 cd "$TF_DIR"
+trap 'rm -f "$TF_DIR/destroy.tfplan"' EXIT
 
-terraform init
+if [[ "$(terraform workspace show)" != "default" ]]; then
+    echo "ERROR: Expected default Terraform workspace."
+    exit 1
+fi
+
+terraform init -input=false
 
 terraform validate
 
@@ -99,7 +104,7 @@ terraform state list
 
 echo "Generating Terraform destroy plan..."
 
-terraform plan \
+terraform plan -input=false -lock-timeout=5m \
     -destroy \
     -var-file=environments/dev.tfvars \
     -out=destroy.tfplan
@@ -134,7 +139,7 @@ then
 
     export KUBECONFIG="$TEMP_DIR/kubeconfig"
 
-    trap 'rm -rf "$TEMP_DIR"' EXIT
+    trap 'rm -rf "$TEMP_DIR"; rm -f "$TF_DIR/destroy.tfplan"' EXIT
 
     az aks get-credentials \
         --resource-group "$RESOURCE_GROUP" \
@@ -153,12 +158,11 @@ then
 
     echo "Removing monitoring components..."
 
-    if helm status monitoring -n monitoring >/dev/null 2>&1; then
-        helm uninstall monitoring \
-            -n monitoring \
-            --wait \
-            --timeout 5m
-    fi
+    for release in alloy loki monitoring; do
+        if helm status "$release" -n monitoring >/dev/null 2>&1; then
+            helm uninstall "$release" -n monitoring --wait --timeout 5m
+        fi
+    done
 
     kubectl delete namespace monitoring \
         --ignore-not-found=true \
@@ -168,13 +172,18 @@ then
     # 09. Remove Gateway and HTTPRoute
     # --------------------------------------------------------
 
+    echo "Removing certificates before Gateway resources..."
+    if kubectl api-resources --api-group=cert-manager.io -o name | grep -qx certificates.cert-manager.io; then
+        kubectl delete certificate --all -n "$NAMESPACE" --ignore-not-found=true --timeout=300s
+    fi
+
     echo "Removing Gateway resources..."
 
     if kubectl api-resources \
         --api-group=gateway.networking.k8s.io \
         -o name | grep -qx 'httproutes.gateway.networking.k8s.io'
     then
-        kubectl delete httproute nexcart-route \
+        kubectl delete httproute nexcart-route nexcart-https-redirect \
             -n "$NAMESPACE" \
             --ignore-not-found=true \
             --timeout=300s
@@ -282,7 +291,7 @@ fi
 
 echo "Destroying Azure infrastructure..."
 
-terraform apply destroy.tfplan
+terraform apply -input=false -lock-timeout=5m destroy.tfplan
 
 # ------------------------------------------------------------
 # 15. Verify Terraform State
@@ -297,6 +306,7 @@ if [[ -z "$REMAINING_RESOURCES" ]]; then
 else
     echo "WARNING: Terraform resources still exist:"
     echo "$REMAINING_RESOURCES"
+    exit 1
 fi
 
 # ------------------------------------------------------------
@@ -331,7 +341,10 @@ az acr list -o table
 
 echo "Checking NexCart DEV resource group..."
 
-az group exists --name "$RESOURCE_GROUP"
+if [[ "$(az group exists --name "$RESOURCE_GROUP")" == "true" ]]; then
+    echo "WARNING: DEV resource group still exists. Review before deleting manually."
+    exit 1
+fi
 
 # ------------------------------------------------------------
 # 17. Remove Local Terraform Plan Files
@@ -340,7 +353,20 @@ az group exists --name "$RESOURCE_GROUP"
 rm -f dev.tfplan destroy.tfplan
 
 # ------------------------------------------------------------
-# 18. Cleanup Summary
+# 18. Optional Local Docker Cleanup
+# ------------------------------------------------------------
+
+if command -v docker >/dev/null 2>&1; then
+    read -rp "Remove local NexCart image tags? (yes/no): " REMOVE_IMAGES
+    if [[ "$REMOVE_IMAGES" == "yes" ]]; then
+        docker image ls --format '{{.Repository}}:{{.Tag}}' | \
+            awk -v acr="$ACR_NAME.azurecr.io/nexcart/" '($0 ~ /^nexcart\// || index($0, acr)==1) && $0 !~ /:<none>$/' | \
+            while IFS= read -r image; do docker image rm "$image"; done
+    fi
+fi
+
+# ------------------------------------------------------------
+# 19. Cleanup Summary
 # ------------------------------------------------------------
 
 echo "=================================================="
@@ -351,7 +377,7 @@ echo ""
 echo "Retained resources:"
 echo "  - Terraform backend (if previously configured)"
 echo "  - Local Git repository"
-echo "  - Local Docker images"
+echo "  - Local Docker images (unless optional cleanup selected)"
 echo "  - GitLab Runner"
 echo "  - SonarQube"
 echo "=================================================="
