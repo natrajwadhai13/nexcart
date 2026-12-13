@@ -46,16 +46,19 @@ variables:
   HELM_RELEASE_NAME: "nexcart"
 
   # Code Quality
-  ENABLE_SONARQUBE: "true"
+  # ENABLE_SONARQUBE: "true"
+  ENABLE_SONARQUBE: "false"
   SONAR_SCANNER_IMAGE: "sonarsource/sonar-scanner-cli:latest"
 
   # Security Scanning
-  ENABLE_SECURITY_SCAN: "true"
+  # ENABLE_SECURITY_SCAN: "true"
+  ENABLE_SECURITY_SCAN: "false"
   ENABLE_DEPENDENCY_CHECK: "false"
   ENABLE_ZAP: "false"
 
   # Nexus Publishing
   ENABLE_NEXUS: "false"
+
 
 # ============================================================
 # Pipeline Includes

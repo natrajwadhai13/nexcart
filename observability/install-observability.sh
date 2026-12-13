@@ -76,7 +76,31 @@ helm repo add prometheus-community \
     https://prometheus-community.github.io/helm-charts \
     --force-update
 
-helm repo update prometheus-community
+REPO_READY=false
+
+for attempt in $(seq 1 3); do
+
+    echo "Updating Helm repository ($attempt/3)..."
+
+    if helm repo update prometheus-community --timeout 10m; then
+
+        REPO_READY=true
+        echo "Helm repository updated successfully."
+        break
+
+    fi
+
+    if [ "$attempt" -lt 3 ]; then
+        echo "Repository update failed. Retrying in 30 seconds..."
+        sleep 30
+    fi
+
+done
+
+if [ "$REPO_READY" != "true" ]; then
+    echo "ERROR: Unable to update Prometheus Helm repository."
+    exit 1
+fi
 
 # ------------------------------------------------------------
 # 06. Install Monitoring Stack
