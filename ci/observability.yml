@@ -13,7 +13,7 @@ observability-deploy:
     - job: aks-deploy
       artifacts: false
 
-  timeout: 45m
+  timeout: 60m
 
   resource_group: nexcart-azure-dev
 
