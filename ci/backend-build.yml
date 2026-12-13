@@ -96,12 +96,12 @@ api-gateway-build:
   tags:
     - nexcart-runner
 
-  timeout: 15m
+  timeout: 30m
 
   allow_failure: false
 
   retry:
-    max: 2
+    max: 1
     when:
       - runner_system_failure
       - stuck_or_timeout_failure
@@ -109,11 +109,23 @@ api-gateway-build:
 
   script:
     - |
+      set -euo pipefail
+
       echo "Building Python service: $SERVICE_NAME"
 
+      # Configure persistent pip cache
+      PIP_CACHE_PATH="$HOME/.cache/nexcart/pip"
+
+      mkdir -p "$PIP_CACHE_PATH"
+
+      echo "Pip cache directory: $PIP_CACHE_PATH"
+
+      # Build and validate Python service
       docker run --rm \
         --user "$(id -u):$(id -g)" \
         -e HOME=/tmp \
+        -e PIP_CACHE_DIR=/pip-cache \
+        -v "$PIP_CACHE_PATH:/pip-cache" \
         -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
         -w /app \
         python:3.14-slim \
@@ -127,9 +139,8 @@ api-gateway-build:
           echo "Installing Python dependencies..."
 
           /tmp/venv/bin/python -m pip install \
-            --no-cache-dir \
             --disable-pip-version-check \
-            --retries 5 \
+            --retries 3 \
             --timeout 60 \
             -r requirements.txt
 
@@ -143,6 +154,9 @@ api-gateway-build:
         '
 
       echo "Build completed: $SERVICE_NAME"
+
+      echo "Current pip cache size:"
+      du -sh "$PIP_CACHE_PATH"
 
 
 # Payment Service
