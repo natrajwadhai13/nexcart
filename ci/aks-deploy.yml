@@ -130,6 +130,7 @@ aks-deploy:
         --version "$CERT_MANAGER_VERSION" \
         --set crds.enabled=true \
         --set config.enableGatewayAPI=true \
+        --server-side=false \
         --wait \
         --timeout 10m
 
