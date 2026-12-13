@@ -3,7 +3,7 @@
 # ============================================================
 
 # ------------------------------------------------------------
-# Java Services
+# 01. Java Services
 # ------------------------------------------------------------
 
 .java-build:
@@ -28,11 +28,17 @@
 
     expire_in: 1 day
 
+
+# User Service
+
 user-service-build:
   extends: .java-build
 
   variables:
     SERVICE_NAME: "user-service"
+
+
+# Order Service
 
 order-service-build:
   extends: .java-build
@@ -42,7 +48,7 @@ order-service-build:
 
 
 # ------------------------------------------------------------
-# Node.js Services
+# 02. Node.js Services
 # ------------------------------------------------------------
 
 .node-build:
@@ -61,11 +67,17 @@ order-service-build:
         node:22 \
         sh -c 'npm ci'
 
+
+# Product Service
+
 product-service-build:
   extends: .node-build
 
   variables:
     SERVICE_NAME: "product-service"
+
+
+# API Gateway
 
 api-gateway-build:
   extends: .node-build
@@ -73,8 +85,9 @@ api-gateway-build:
   variables:
     SERVICE_NAME: "api-gateway"
 
+
 # ------------------------------------------------------------
-# Python Services
+# 03. Python Services
 # ------------------------------------------------------------
 
 .python-build:
@@ -83,26 +96,65 @@ api-gateway-build:
   tags:
     - nexcart-runner
 
+  timeout: 15m
+
+  allow_failure: false
+
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - script_failure
+
   script:
     - |
+      echo "Building Python service: $SERVICE_NAME"
+
       docker run --rm \
         --user "$(id -u):$(id -g)" \
         -e HOME=/tmp \
         -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
         -w /app \
         python:3.14-slim \
-        sh -c '
-          python -m venv /tmp/venv &&
-          /tmp/venv/bin/pip install --no-cache-dir -r requirements.txt &&
-          /tmp/venv/bin/pip check &&
+        sh -ec '
+          echo "Checking Python version..."
+          python --version
+
+          echo "Creating Python virtual environment..."
+          python -m venv /tmp/venv
+
+          echo "Installing Python dependencies..."
+
+          /tmp/venv/bin/python -m pip install \
+            --no-cache-dir \
+            --disable-pip-version-check \
+            --retries 5 \
+            --timeout 60 \
+            -r requirements.txt
+
+          echo "Verifying Python dependencies..."
+          /tmp/venv/bin/python -m pip check
+
+          echo "Validating Python source code..."
           /tmp/venv/bin/python -m compileall -q .
+
+          echo "Python build completed successfully."
         '
+
+      echo "Build completed: $SERVICE_NAME"
+
+
+# Payment Service
 
 payment-service-build:
   extends: .python-build
 
   variables:
     SERVICE_NAME: "payment-service"
+
+
+# Notification Service
 
 notification-service-build:
   extends: .python-build
