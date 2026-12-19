@@ -1,0 +1,95 @@
+variables:
+
+  # --------------------------------------------------
+  # Cloud Deployment
+  # --------------------------------------------------
+  DEPLOY_CLOUD: "azure"
+
+  # --------------------------------------------------
+  # Docker Images
+  # --------------------------------------------------
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
+  # --------------------------------------------------
+  # Azure Infrastructure
+  # --------------------------------------------------
+  AZURE_RESOURCE_GROUP: "rg-nexcart-dev"
+  AKS_NAME: "nexcart-dev-aks"
+  ACR_NAME: "nexcartdevacr"
+
+  # --------------------------------------------------
+  # Kubernetes and Helm
+  # --------------------------------------------------
+  K8S_NAMESPACE: "nexcart-dev"
+  HELM_CHART_PATH: "helm/nexcart"
+  HELM_RELEASE_NAME: "nexcart"
+
+  # --------------------------------------------------
+  # Code Quality - SonarQube
+  # --------------------------------------------------
+  ENABLE_SONARQUBE: "false"
+  SONAR_SCANNER_IMAGE: "sonarsource/sonar-scanner-cli:latest"
+  SONAR_HOST_URL: "http://sonarqube.example.com:9000"
+
+  # --------------------------------------------------
+  # Security Scanning
+  # --------------------------------------------------
+  ENABLE_SECURITY_SCAN: "false"
+  ENABLE_DEPENDENCY_CHECK: "false"
+  ENABLE_ZAP: "false"
+
+  # --------------------------------------------------
+  # Nexus Registry
+  # --------------------------------------------------
+  ENABLE_NEXUS: "false"
+  NEXUS_REGISTRY: "nexus.example.com:8082"
+  NEXUS_USERNAME: "admin"
+
+  # --------------------------------------------------
+  # PostgreSQL, MySQL, MongoDB Database
+  # --------------------------------------------------
+  POSTGRES_USERNAME: "nexcart"
+  MYSQL_USERNAME: "nexcart"
+  MONGODB_USERNAME: "nexcart"
+
+  # --------------------------------------------------
+  # SSL/TLS - Certificate Manager
+  # --------------------------------------------------
+  ACME_EMAIL: "natrajwadhai13@gmail.com"
+  CERT_MANAGER_VERSION: "<tested-version>"
+
+  # --------------------------------------------------
+  # Monitoring and Observability
+  # --------------------------------------------------
+  GRAFANA_ADMIN_USER: "admin"
+  MONITORING_CHART_VERSION: "<tested-version>"
+
+  # ==================================================
+  # GitLab CI/CD Settings - Sensitive Variables
+  # ==================================================
+  # Configure these variables in:
+  # GitLab > Settings > CI/CD > Variables
+  #
+  # Keep actual credentials outside source control.
+  # Dummy passwords may be uncommented for isolated
+  # local practice environments only.
+
+  # Azure Service Principal
+  # ARM_CLIENT_ID: "<application-id>"
+  # ARM_CLIENT_SECRET: "<client-secret>"
+  # ARM_SUBSCRIPTION_ID: "<subscription-id>"
+  # ARM_TENANT_ID: "<tenant-id>"
+
+  # Database Passwords
+  # POSTGRES_PASSWORD: "xyz@123"
+  # MYSQL_PASSWORD: "xyz@123"
+  # MONGODB_PASSWORD: "xyz@123"
+
+  # Nexus Credentials
+  # NEXUS_PASSWORD: "xyz@123"
+
+  # SonarQube Authentication
+  # SONAR_TOKEN: "<sonarqube-token>"
+
+  # Grafana Credentials
+  # GRAFANA_ADMIN_PASSWORD: "xyz@123"
