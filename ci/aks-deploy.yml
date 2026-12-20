@@ -619,7 +619,8 @@ aks-deploy:
       echo "=================================================="
 
   rules:
-    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true" && $DEPLOY_STRATEGY == "rolling"'
+ #   - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true" && $DEPLOY_STRATEGY == "rolling"'
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
       allow_failure: true
 

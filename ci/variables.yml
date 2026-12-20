@@ -77,9 +77,9 @@ variables:
   # 07. Helm Rollback
   # ----------------------------------------------------------
 
-  ROLLBACK_REVISION:
-    value: ""
-    description: "Enter the target Helm revision for rollback."
+  #ROLLBACK_REVISION:
+   # value: ""
+  #  description: "Enter the target Helm revision for rollback."
 
   # ----------------------------------------------------------
   # 08. Blue-Green Deployment
