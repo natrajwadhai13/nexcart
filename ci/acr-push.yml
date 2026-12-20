@@ -9,13 +9,14 @@ acr-push:
   tags:
     - nexcart-runner
 
-  needs:
-    - job: docker-build
-      artifacts: true
+#  needs:
+  needs: []
+#    - job: docker-build
+#      artifacts: true
 
-    - job: terraform_apply_azure
-      optional: true
-      artifacts: false
+#    - job: terraform_apply_azure
+#      optional: true
+#      artifacts: false
 
 
 
