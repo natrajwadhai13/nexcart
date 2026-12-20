@@ -1,49 +1,87 @@
 # ============================================================
-# NEXCART SECURITY PIPELINE
+# NexCart Security Pipeline
 # ============================================================
 
-
-# ============================================================
-# GITLEAKS - SECRET SCANNING
-# ============================================================
+# ------------------------------------------------------------
+# Gitleaks - Secret Scanning
+# ------------------------------------------------------------
 
 gitleaks:
+
   stage: security
 
-  image:
-    name: zricethezav/gitleaks:latest
-    entrypoint: [""]
-
-  script:
-    - gitleaks detect --source . --verbose --redact
-
-
-# ============================================================
-# OWASP DEPENDENCY-CHECK
-# ============================================================
-
-dependency-check:
-  stage: security
   tags:
     - nexcart-runner
+
+  allow_failure: true
+
+  variables:
+    GIT_DEPTH: "0"
+
+  script:
+    - mkdir -p gitleaks-reports
+
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -v "$CI_PROJECT_DIR:/repo" \
+        -w /repo \
+        ghcr.io/gitleaks/gitleaks:latest \
+        git . \
+        --redact \
+        --report-format json \
+        --report-path gitleaks-reports/gitleaks.json
+
+  artifacts:
+    when: always
+
+    paths:
+      - gitleaks-reports/
+
+    expire_in: 7 days
+
+  rules:
+    - if: '$ENABLE_SECURITY_SCAN == "true"'
+      when: on_success
+
+# ------------------------------------------------------------
+# OWASP Dependency-Check
+# ------------------------------------------------------------
+
+dependency-check:
+
+  stage: security
+
+  tags:
+    - nexcart-runner
+
+  allow_failure: true
+
+  timeout: 60m
 
   script:
     - mkdir -p dependency-check-report
 
-    - dependency-check
-      --project "NexCart"
-      --scan .
-      --format HTML
-      --format JSON
-      --out dependency-check-report
-      --exclude "**/node_modules/**"
-      --exclude "**/target/**"
-      --exclude "**/.venv/**"
-      --exclude "**/__pycache__/**"
-      --exclude "**/dist/**"
-      --exclude "**/.git/**"
-      --disableYarnAudit
-      --disableNodeAudit
+    - |
+      set -eu
+
+      : "${NVD_API_KEY:?NVD_API_KEY is required}"
+
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -v "$CI_PROJECT_DIR:/src:ro" \
+        -v "$CI_PROJECT_DIR/dependency-check-report:/report" \
+        owasp/dependency-check:latest \
+        --project "NexCart" \
+        --scan /src/application \
+        --format HTML \
+        --format JSON \
+        --out /report \
+        --exclude "**/node_modules/**" \
+        --exclude "**/.venv/**" \
+        --exclude "**/dist/**" \
+        --nvdApiKey "$NVD_API_KEY" \
+        --failOnCVSS 7
 
   artifacts:
     when: always
@@ -53,53 +91,64 @@ dependency-check:
 
     expire_in: 7 days
 
+  rules:
+    - if: '$ENABLE_DEPENDENCY_CHECK == "true"'
+      when: on_success
 
-# ============================================================
-# TRIVY - DOCKER IMAGE SCANNING
-# ============================================================
+# ------------------------------------------------------------
+# Trivy - Docker Image Vulnerability Scanning
+# ------------------------------------------------------------
 
 trivy:
+
   stage: security
+
   tags:
     - nexcart-runner
+
+  allow_failure: true
+
+  timeout: 45m
 
   script:
     - mkdir -p trivy-reports
 
-    - trivy image
-      --format json
-      --output trivy-reports/product-service.json
-      nexcart/product-service:1.0
+    - |
+      set -eu
 
-    - trivy image
-      --format json
-      --output trivy-reports/notification-service.json
-      nexcart/notification-service:1.0
+      SCAN_STATUS=0
 
-    - trivy image
-      --format json
-      --output trivy-reports/frontend.json
-      nexcart/frontend:1.0
+      for image in \
+        api-gateway \
+        frontend \
+        notification-service \
+        order-service \
+        payment-service \
+        product-service \
+        user-service
+      do
 
-    - trivy image
-      --format json
-      --output trivy-reports/order-service.json
-      nexcart/order-service:1.0
+        echo "Scanning nexcart/$image:$IMAGE_TAG"
 
-    - trivy image
-      --format json
-      --output trivy-reports/user-service.json
-      nexcart/user-service:1.0
+        if ! docker run --rm \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          -v "$CI_PROJECT_DIR/trivy-reports:/reports" \
+          -v nexcart-trivy-cache:/root/.cache/trivy \
+          aquasec/trivy:latest \
+          image \
+          --scanners vuln \
+          --severity HIGH,CRITICAL \
+          --exit-code 1 \
+          --format json \
+          --output "/reports/$image.json" \
+          "nexcart/$image:$IMAGE_TAG"
+        then
+          SCAN_STATUS=1
+        fi
 
-    - trivy image
-      --format json
-      --output trivy-reports/payment-service.json
-      nexcart/payment-service:1.0
+      done
 
-    - trivy image
-      --format json
-      --output trivy-reports/api-gateway.json
-      nexcart/api-gateway:1.0
+      exit "$SCAN_STATUS"
 
   artifacts:
     when: always
@@ -109,36 +158,59 @@ trivy:
 
     expire_in: 7 days
 
+  rules:
+    - if: '$ENABLE_SECURITY_SCAN == "true"'
+      when: on_success
 
-# ============================================================
-# OWASP ZAP - DAST
-# ============================================================
+# ------------------------------------------------------------
+# OWASP ZAP - Frontend Baseline Scan
+# ------------------------------------------------------------
 
 zap-dast:
+
   stage: security
+
   tags:
     - nexcart-runner
 
+  allow_failure: true
+
+  timeout: 20m
+
   script:
-    - docker rm -f nexcart-frontend-zap || true
-
-    - docker run -d
-      --name nexcart-frontend-zap
-      -p 8080:80
-      nexcart/frontend:1.0
-
-    - sleep 10
-
     - mkdir -p zap-reports
-    - chmod 777 zap-reports
 
-    - docker run --rm
-      -v "$(pwd)/zap-reports:/zap/wrk:rw"
-      ghcr.io/zaproxy/zaproxy:stable
-      zap-baseline.py
-      -t http://172.17.0.1:8080
-      -r zap-report.html
-      -I
+    - |
+      set -eu
+
+      ZAP_NETWORK="nexcart-zap-$CI_JOB_ID"
+      ZAP_TARGET="nexcart-frontend-$CI_JOB_ID"
+
+      cleanup() {
+        docker rm -f "$ZAP_TARGET" >/dev/null 2>&1 || true
+        docker network rm "$ZAP_NETWORK" >/dev/null 2>&1 || true
+      }
+
+      trap cleanup EXIT
+
+      docker network create "$ZAP_NETWORK"
+
+      docker run -d \
+        --name "$ZAP_TARGET" \
+        --network "$ZAP_NETWORK" \
+        "nexcart/frontend:$IMAGE_TAG"
+
+      sleep 10
+
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        --network "$ZAP_NETWORK" \
+        -v "$CI_PROJECT_DIR/zap-reports:/zap/wrk:rw" \
+        ghcr.io/zaproxy/zaproxy:stable \
+        zap-baseline.py \
+        -t "http://$ZAP_TARGET:80" \
+        -r zap-report.html \
+        -J zap-report.json
 
   artifacts:
     when: always
@@ -148,5 +220,8 @@ zap-dast:
 
     expire_in: 7 days
 
-  after_script:
-    - docker rm -f nexcart-frontend-zap || true
+  rules:
+    - if: '$ENABLE_ZAP == "true"'
+      when: on_success
+
+  

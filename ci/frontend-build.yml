@@ -1,8 +1,26 @@
+# ============================================================
+# NexCart Frontend Build
+# ============================================================
+
 frontend-build:
+
   stage: build
-  image: node:22
+
+  tags:
+    - nexcart-runner
 
   script:
-    - cd application/frontend
-    - npm ci
-    - npm run build
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -v "$CI_PROJECT_DIR/application/frontend:/app" \
+        -w /app \
+        node:22 \
+        sh -c 'npm ci && npm run build'
+
+  artifacts:
+    paths:
+      - application/frontend/dist/
+
+    expire_in: 1 day

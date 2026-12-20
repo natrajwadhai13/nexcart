@@ -1,10 +1,215 @@
+# ============================================================
+# NexCart Azure AKS Monitoring Configuration
+# ============================================================
+
+# ------------------------------------------------------------
+# Grafana
+# ------------------------------------------------------------
+
 grafana:
   enabled: true
+
+  replicas: 1
+
+  admin:
+    existingSecret: grafana-admin-secret
+    userKey: admin-user
+    passwordKey: admin-password
+
+  service:
+    type: ClusterIP
+
+  persistence:
+    enabled: true
+    storageClassName: managed-csi
+    accessModes:
+      - ReadWriteOnce
+    size: 1Gi
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  defaultDashboardsEnabled: true
+
+# ------------------------------------------------------------
+# Prometheus
+# ------------------------------------------------------------
+
 prometheus:
   enabled: true
+
+  service:
+    type: ClusterIP
+
+  prometheusSpec:
+    replicas: 1
+
+    retention: 3d
+    retentionSize: "4GB"
+
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "500m"
+        memory: 1Gi
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: managed-csi
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 5Gi
+
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+# ------------------------------------------------------------
+# Alertmanager
+# ------------------------------------------------------------
+
 alertmanager:
   enabled: true
+
+  service:
+    type: ClusterIP
+
+  alertmanagerSpec:
+    replicas: 1
+
+    retention: 72h
+
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+
+  config:
+    global:
+      resolve_timeout: 5m
+
+    route:
+      receiver: default
+      group_by:
+        - alertname
+        - namespace
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+
+      routes:
+        - receiver: default
+          matchers:
+            - alertname="Watchdog"
+
+    receivers:
+      - name: default
+
+# ------------------------------------------------------------
+# Prometheus Operator
+# ------------------------------------------------------------
+
+prometheusOperator:
+  enabled: true
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# ------------------------------------------------------------
+# Kubernetes State Metrics
+# ------------------------------------------------------------
+
 kubeStateMetrics:
   enabled: true
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# ------------------------------------------------------------
+# Node Exporter
+# ------------------------------------------------------------
+
 nodeExporter:
   enabled: true
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ------------------------------------------------------------
+# Kubernetes Monitoring
+# ------------------------------------------------------------
+
+kubelet:
+  enabled: true
+
+kubeApiServer:
+  enabled: true
+
+kubeDns:
+  enabled: false
+
+coreDns:
+  enabled: true
+
+# ------------------------------------------------------------
+# AKS Managed Control Plane
+# ------------------------------------------------------------
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+# ------------------------------------------------------------
+# Default Prometheus Alert Rules
+# ------------------------------------------------------------
+
+defaultRules:
+  create: true
+
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false

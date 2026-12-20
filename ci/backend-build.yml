@@ -1,62 +1,177 @@
-# =========================
-# Java Services
-# =========================
+# ============================================================
+# NexCart Backend Build and Testing
+# ============================================================
+
+# ------------------------------------------------------------
+# 01. Java Services
+# ------------------------------------------------------------
+
+.java-build:
+  stage: build
+
+  tags:
+    - nexcart-runner
+
+  script:
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e MAVEN_CONFIG=/tmp/.m2 \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        maven:3.9-eclipse-temurin-21 \
+        mvn -Duser.home=/tmp clean verify
+
+  artifacts:
+    paths:
+      - application/$SERVICE_NAME/target/classes/
+
+    expire_in: 1 day
+
+
+# User Service
 
 user-service-build:
-  stage: build
-  image: maven:3.9-eclipse-temurin-21
+  extends: .java-build
 
-  script:
-    - cd application/user-service
-    - mvn clean package -DskipTests
+  variables:
+    SERVICE_NAME: "user-service"
 
+
+# Order Service
 
 order-service-build:
+  extends: .java-build
+
+  variables:
+    SERVICE_NAME: "order-service"
+
+
+# ------------------------------------------------------------
+# 02. Node.js Services
+# ------------------------------------------------------------
+
+.node-build:
   stage: build
-  image: maven:3.9-eclipse-temurin-21
+
+  tags:
+    - nexcart-runner
 
   script:
-    - cd application/order-service
-    - mvn clean package -DskipTests
+    - |
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        node:22 \
+        sh -c 'npm ci'
 
-# =========================
-# Node.js Services
-# =========================
+
+# Product Service
 
 product-service-build:
-  stage: build
-  image: node:22
+  extends: .node-build
 
-  script:
-    - cd application/product-service
-    - npm ci
+  variables:
+    SERVICE_NAME: "product-service"
 
+
+# API Gateway
 
 api-gateway-build:
+  extends: .node-build
+
+  variables:
+    SERVICE_NAME: "api-gateway"
+
+
+# ------------------------------------------------------------
+# 03. Python Services
+# ------------------------------------------------------------
+
+.python-build:
   stage: build
-  image: node:22
+
+  tags:
+    - nexcart-runner
+
+  timeout: 30m
+
+  allow_failure: false
+
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - script_failure
 
   script:
-    - cd application/api-gateway
-    - npm ci
+    - |
+      set -euo pipefail
 
-# =========================
-# Python Services
-# =========================
+      echo "Building Python service: $SERVICE_NAME"
+
+      # Configure persistent pip cache
+      PIP_CACHE_PATH="$HOME/.cache/nexcart/pip"
+
+      mkdir -p "$PIP_CACHE_PATH"
+
+      echo "Pip cache directory: $PIP_CACHE_PATH"
+
+      # Build and validate Python service
+      docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -e PIP_CACHE_DIR=/pip-cache \
+        -v "$PIP_CACHE_PATH:/pip-cache" \
+        -v "$CI_PROJECT_DIR/application/$SERVICE_NAME:/app" \
+        -w /app \
+        python:3.14-slim \
+        sh -ec '
+          echo "Checking Python version..."
+          python --version
+
+          echo "Creating Python virtual environment..."
+          python -m venv /tmp/venv
+
+          echo "Installing Python dependencies..."
+
+          /tmp/venv/bin/python -m pip install \
+            --disable-pip-version-check \
+            --retries 3 \
+            --timeout 60 \
+            -r requirements.txt
+
+          echo "Verifying Python dependencies..."
+          /tmp/venv/bin/python -m pip check
+
+          echo "Validating Python source code..."
+          /tmp/venv/bin/python -m compileall -q .
+
+          echo "Python build completed successfully."
+        '
+
+      echo "Build completed: $SERVICE_NAME"
+
+      echo "Current pip cache size:"
+      du -sh "$PIP_CACHE_PATH"
+
+
+# Payment Service
 
 payment-service-build:
-  stage: build
-  image: python:3.14
+  extends: .python-build
 
-  script:
-    - cd application/payment-service
-    - pip install --no-cache-dir -r requirements.txt
+  variables:
+    SERVICE_NAME: "payment-service"
 
+
+# Notification Service
 
 notification-service-build:
-  stage: build
-  image: python:3.14
+  extends: .python-build
 
-  script:
-    - cd application/notification-service
-    - pip install --no-cache-dir -r requirements.txt
+  variables:
+    SERVICE_NAME: "notification-service"

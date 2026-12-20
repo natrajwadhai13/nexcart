@@ -74,7 +74,7 @@ function App() {
 
         <section id="shop" className="shop section container">
           <div className="section-heading">
-            <div><div className="eyebrow">CURATED FOR YOU</div><h2>Featured products</h2></div>
+            <div><div className="eyebrow">CURATED FOR YOU</div><h2>Featured products V2</h2></div>
             <div className="search-wrap"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
           </div>
 
@@ -106,7 +106,7 @@ function App() {
         </section>
 
         <section id="services" className="platform section container">
-          <div className="eyebrow">ENGINEERED FOR DEVOPS</div><h2>A real platform, not just a demo.</h2>
+          <div className="eyebrow">ENGINEERED FOR DEVOPS</div><h2>A real platform, not just a demo Version 2.</h2>
           <p>Each customer action flows through independently deployable services, making NexCart an ideal hands-on environment for CI/CD, containers, Kubernetes, GitOps, security and observability.</p>
           <div className="service-chips"><span>React</span><span>Node.js</span><span>Spring Boot</span><span>Python</span><span>PostgreSQL</span><span>MySQL</span><span>MongoDB</span><span>Redis</span></div>
         </section>

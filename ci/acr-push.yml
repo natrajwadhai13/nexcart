@@ -1,9 +1,9 @@
-
 # ============================================================
-# Azure Container Registry Image Publishing
+# NexCart Azure Container Registry - Image Publishing
 # ============================================================
 
 acr-push:
+
   stage: acr-publish
 
   tags:
@@ -16,13 +16,33 @@ acr-push:
     - job: terraform_apply_azure
       artifacts: false
 
+  timeout: 30m
+
+  allow_failure: false
+
   script:
     - |
       set -eu
 
       export AZURE_CONFIG_DIR=$(mktemp -d)
+      export DOCKER_CONFIG=$(mktemp -d)
 
-      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+      trap 'rm -rf "$AZURE_CONFIG_DIR" "$DOCKER_CONFIG"' EXIT
+
+      # ------------------------------------------------------
+      # 01. Validate Required Variables
+      # ------------------------------------------------------
+
+      : "${ARM_CLIENT_ID:?ARM_CLIENT_ID is required}"
+      : "${ARM_CLIENT_SECRET:?ARM_CLIENT_SECRET is required}"
+      : "${ARM_TENANT_ID:?ARM_TENANT_ID is required}"
+      : "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID is required}"
+      : "${ACR_NAME:?ACR_NAME is required}"
+      : "${IMAGE_TAG:?IMAGE_TAG is required}"
+
+      # ------------------------------------------------------
+      # 02. Azure Authentication
+      # ------------------------------------------------------
 
       echo "Authenticating with Azure..."
 
@@ -32,31 +52,66 @@ acr-push:
         --tenant "$ARM_TENANT_ID" \
         --output none
 
-      az account set --subscription "$ARM_SUBSCRIPTION_ID"
+      az account set \
+        --subscription "$ARM_SUBSCRIPTION_ID"
 
-      echo "Getting ACR login server..."
+      # ------------------------------------------------------
+      # 03. Identify Azure Container Registry
+      # ------------------------------------------------------
 
       ACR_SERVER=$(az acr show \
         --name "$ACR_NAME" \
         --query loginServer \
-        --output tsv)
+        -o tsv)
 
-      echo "Logging into Azure Container Registry..."
+      if [ -z "$ACR_SERVER" ]; then
+        echo "ERROR: ACR login server not found."
+        exit 1
+      fi
+
+      echo "ACR Server: $ACR_SERVER"
+
+      # ------------------------------------------------------
+      # 04. Authenticate with ACR
+      # ------------------------------------------------------
 
       az acr login --name "$ACR_NAME"
 
-      echo "Publishing Docker images to ACR..."
+      # ------------------------------------------------------
+      # 05. Define Microservice Images
+      # ------------------------------------------------------
 
-      for image in \
-        api-gateway \
-        frontend \
-        notification-service \
-        order-service \
-        payment-service \
-        product-service \
+      IMAGES="
+        api-gateway
+        frontend
+        notification-service
+        order-service
+        payment-service
+        product-service
         user-service
+      "
+
+      # ------------------------------------------------------
+      # 06. Verify Local Docker Images
+      # ------------------------------------------------------
+
+      echo "Verifying local Docker images..."
+
+      for image in $IMAGES
       do
-        echo "Publishing $image:$IMAGE_TAG..."
+        docker image inspect \
+          "nexcart/$image:$IMAGE_TAG" \
+          > /dev/null
+      done
+
+      # ------------------------------------------------------
+      # 07. Tag and Push Docker Images
+      # ------------------------------------------------------
+
+      for image in $IMAGES
+      do
+
+        echo "Publishing $image:$IMAGE_TAG to ACR..."
 
         docker tag \
           "nexcart/$image:$IMAGE_TAG" \
@@ -64,20 +119,53 @@ acr-push:
 
         docker push \
           "$ACR_SERVER/nexcart/$image:$IMAGE_TAG"
+
       done
 
-      echo "Verifying ACR repositories..."
+      # ------------------------------------------------------
+      # 08. Verify Published Images
+      # ------------------------------------------------------
+
+      echo "Verifying ACR image repositories..."
 
       az acr repository list \
         --name "$ACR_NAME" \
         --output table
 
+      for image in $IMAGES
+      do
+
+        echo "Verifying nexcart/$image:$IMAGE_TAG"
+
+        az acr repository show \
+          --name "$ACR_NAME" \
+          --image "nexcart/$image:$IMAGE_TAG" \
+          --output none
+
+      done
+
+      # ------------------------------------------------------
+      # 09. Logout
+      # ------------------------------------------------------
+
       docker logout "$ACR_SERVER"
 
-      echo "ACR image publishing completed."
+      az logout
+
+      # ------------------------------------------------------
+      # 10. Publishing Summary
+      # ------------------------------------------------------
+
+      echo "=================================================="
+      echo "NexCart ACR Publishing Completed"
+      echo "=================================================="
+      echo "Registry   : $ACR_NAME"
+      echo "ACR Server : $ACR_SERVER"
+      echo "Image Tag  : $IMAGE_TAG"
+      echo "Images     : 7"
+      echo "Status     : Successfully Published"
+      echo "=================================================="
 
   rules:
-    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
       when: on_success
-
-  allow_failure: false

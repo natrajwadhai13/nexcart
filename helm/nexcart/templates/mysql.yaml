@@ -16,44 +16,82 @@ metadata:
   name: mysql
 spec:
   replicas: 1
+
+  strategy:
+    type: Recreate
+
   selector:
     matchLabels:
       app: mysql
+
   template:
     metadata:
       labels:
         app: mysql
+
     spec:
       containers:
         - name: mysql
           image: "{{ .Values.mysql.image }}:{{ .Values.mysql.tag }}"
+
           ports:
             - containerPort: 3306
+
+          # Database Configuration
           env:
             - name: MYSQL_DATABASE
               value: "nexcart"
+
             - name: MYSQL_USER
               valueFrom:
                 secretKeyRef:
                   name: nexcart-secrets
                   key: MYSQL_USERNAME
+
             - name: MYSQL_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: nexcart-secrets
                   key: MYSQL_PASSWORD
+
             - name: MYSQL_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: nexcart-secrets
                   key: MYSQL_PASSWORD
+
+          # Startup Probe
+          startupProbe:
+            tcpSocket:
+              port: 3306
+            periodSeconds: 5
+            failureThreshold: 60
+
+          # Readiness Probe
+          readinessProbe:
+            tcpSocket:
+              port: 3306
+            periodSeconds: 5
+            failureThreshold: 3
+
+          # Volume Mounts
           volumeMounts:
             - name: mysql-storage
               mountPath: /var/lib/mysql
+
+            - name: mysql-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+      # Volumes
       volumes:
         - name: mysql-storage
           persistentVolumeClaim:
             claimName: mysql-pvc
+
+        - name: mysql-init
+          configMap:
+            name: mysql-init-config
 
 ---
 apiVersion: v1
