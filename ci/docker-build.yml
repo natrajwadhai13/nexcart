@@ -21,9 +21,6 @@ docker-build:
     - docker images | grep nexcart
 
 
-  docker-build:
-    stage: build
-
-    rules:
-      - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "application"'
-      - when: never
+  rules:
+    - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "application"'
+    - when: never
