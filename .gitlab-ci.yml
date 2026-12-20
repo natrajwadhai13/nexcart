@@ -67,7 +67,8 @@ infrastructure-pipeline:
 
   trigger:
     include:
-      - local: ".gitlab/ci/infrastructure-pipeline.yml"
+    #  - local: ".gitlab/ci/infrastructure-pipeline.yml"
+      - local: "ci/infrastructure-pipeline.yml"
 
     strategy: mirror
 
@@ -86,7 +87,8 @@ application-pipeline:
 
   trigger:
     include:
-      - local: ".gitlab/ci/application-pipeline.yml"
+  #    - local: ".gitlab/ci/application-pipeline.yml"
+      - local: "ci/application-pipeline.yml"
 
     strategy: mirror
 
