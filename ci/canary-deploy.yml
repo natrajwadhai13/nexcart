@@ -1,5 +1,11 @@
 # ============================================================
 # NexCart - Azure AKS Canary Deployment
+# Application Child Pipeline
+# ============================================================
+
+
+# ============================================================
+# 01. Common Azure Canary Configuration
 # ============================================================
 
 .azure-canary-common:
@@ -15,33 +21,196 @@
 
   before_script:
 
+    # Configure temporary authentication
     - export TEMP_DIR="$(mktemp -d)"
     - trap 'rm -rf "$TEMP_DIR"' EXIT
 
     - export AZURE_CONFIG_DIR="$TEMP_DIR/azure"
     - export KUBECONFIG="$TEMP_DIR/kubeconfig"
 
+    # Validate required variables
+    - test -n "$ARM_CLIENT_ID"
+    - test -n "$ARM_CLIENT_SECRET"
+    - test -n "$ARM_TENANT_ID"
+    - test -n "$ARM_SUBSCRIPTION_ID"
+
+    - test -n "$AZURE_RESOURCE_GROUP"
+    - test -n "$AKS_NAME"
+    - test -n "$K8S_NAMESPACE"
+    - test -n "$APPLICATION_URL"
+
+    # Verify required tools
+    - command -v jq
+    - command -v kubectl
+    - command -v curl
+
     # Azure authentication
     - az login --service-principal --username "$ARM_CLIENT_ID" --password "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID" --output none
 
     - az account set --subscription "$ARM_SUBSCRIPTION_ID"
 
+    - test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
+
+    # Verify AKS availability
+    - az aks show --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --output none
+
     # Configure AKS credentials
     - az aks get-credentials --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --overwrite-existing
 
-    - export ACR_SERVER="$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)"
+    - kubectl config current-context
 
-    # Verify required resources
+    # Verify required Kubernetes resources
     - kubectl get deployment frontend-blue frontend-green -n "$K8S_NAMESPACE"
 
     - kubectl get svc frontend-blue frontend-green -n "$K8S_NAMESPACE"
 
     - kubectl get httproute nexcart-route -n "$K8S_NAMESPACE"
 
+    # Common Canary functions
+    - |
+      set -euo pipefail
 
-# ------------------------------------------------------------
-# 01. Deploy Canary Version
-# ------------------------------------------------------------
+      get_backends() {
+
+        kubectl get httproute nexcart-route \
+          -n "$K8S_NAMESPACE" -o json |
+        jq -ce '
+          .spec.rules[1] |
+          select(any(.matches[]?;
+            .path.type == "PathPrefix" and .path.value == "/"
+          )) |
+          .backendRefs |
+          select(length == 2) |
+          select((map(.name) | sort) ==
+            ["frontend-blue", "frontend-green"]) |
+          select(all(.[]; .port == 80)) |
+          select(all(.[];
+            (.weight | type) == "number"
+            and .weight >= 0
+            and .weight <= 100
+          )) |
+          select(([.[].weight] | add) == 100)
+        '
+
+      }
+
+      get_image() {
+
+        kubectl get deployment "$1" \
+          -n "$K8S_NAMESPACE" \
+          -o jsonpath='{.spec.template.spec.containers[?(@.name=="frontend")].image}'
+
+      }
+
+      get_generation() {
+
+        kubectl get deployment "$1" \
+          -n "$K8S_NAMESPACE" \
+          -o jsonpath='{.metadata.generation}'
+
+      }
+
+      verify_service() {
+
+        kubectl rollout status deployment/"$1" \
+          -n "$K8S_NAMESPACE" \
+          --timeout=300s
+
+        kubectl get endpointslices \
+          -n "$K8S_NAMESPACE" \
+          -l kubernetes.io/service-name="$1" \
+          -o json |
+        jq -e '
+          any(.items[].endpoints[]?;
+            .conditions.ready == true
+          )
+        ' > /dev/null
+
+      }
+
+      update_traffic() {
+
+        local current="$1"
+        local target="$2"
+        local weight="$3"
+        local patch
+
+        case "$target" in
+          frontend-blue|frontend-green) ;;
+          *) return 1 ;;
+        esac
+
+        patch=$(jq -nc \
+          --argjson current "$current" \
+          --arg target "$target" \
+          --argjson weight "$weight" \
+          '[
+            {
+              op: "test",
+              path: "/spec/rules/1/backendRefs",
+              value: $current
+            },
+            {
+              op: "replace",
+              path: "/spec/rules/1/backendRefs",
+              value: ($current | map(
+                .weight = (
+                  if .name == $target
+                  then $weight
+                  else (100 - $weight)
+                  end
+                )
+              ))
+            }
+          ]')
+
+        kubectl patch httproute nexcart-route \
+          -n "$K8S_NAMESPACE" \
+          --type=json \
+          -p "$patch"
+
+        get_backends |
+        jq -e --arg target "$target" \
+          --argjson weight "$weight" '
+          all(.[];
+            .weight == (
+              if .name == $target
+              then $weight
+              else (100 - $weight)
+              end
+            )
+          )
+        '
+
+      }
+
+      verify_application() {
+
+        APP_URL="${APPLICATION_URL%/}"
+
+        curl -fsS \
+          --retry 5 \
+          --retry-delay 3 \
+          --connect-timeout 5 \
+          --max-time 30 \
+          "$APP_URL/" \
+          -o /dev/null
+
+        curl -fsS \
+          --max-time 30 \
+          "$APP_URL/api/health/services"
+
+        echo ""
+
+      }
+
+      # Validate current HTTPRoute configuration
+      get_backends > /dev/null
+
+
+# ============================================================
+# 02. Deploy Canary Version
+# ============================================================
 
 canary-deploy-azure:
 
@@ -51,72 +220,226 @@ canary-deploy-azure:
 
   needs:
     - job: acr-push
+      artifacts: false
 
   script:
 
-    # Identify stable and Canary environments
     - |
-      ROUTE=$(kubectl get httproute nexcart-route \
-        -n "$K8S_NAMESPACE" -o json)
+      set -euo pipefail
 
-      STABLE_SERVICE=$(echo "$ROUTE" | jq -er '
-        .spec.rules[1].backendRefs
-        | select(length == 2)
-        | select(all(.[]; .name == "frontend-blue" or .name == "frontend-green"))
-        | select(([.[].weight] | add) == 100)
-        | map(select(.weight == 100))
-        | select(length == 1)
-        | .[0].name
+      # ------------------------------------------------------
+      # Validate ACR Image
+      # ------------------------------------------------------
+
+      : "${ACR_NAME:?ACR_NAME is required}"
+      : "${IMAGE_TAG:?IMAGE_TAG is required}"
+
+      ACR_SERVER=$(az acr show \
+        --resource-group "$AZURE_RESOURCE_GROUP" \
+        --name "$ACR_NAME" \
+        --query loginServer \
+        -o tsv)
+
+      test -n "$ACR_SERVER"
+
+      CANARY_IMAGE="$ACR_SERVER/nexcart/frontend:$IMAGE_TAG"
+
+      az acr repository show \
+        --name "$ACR_NAME" \
+        --image "nexcart/frontend:$IMAGE_TAG" \
+        --output none
+
+      # ------------------------------------------------------
+      # Identify Stable and Canary Environments
+      # ------------------------------------------------------
+
+      BACKENDS=$(get_backends)
+
+      STABLE_SERVICE=$(echo "$BACKENDS" | jq -er '
+        select(([.[].weight] | sort) == [0,100])
+        | .[]
+        | select(.weight == 100)
+        | .name
       ')
 
       case "$STABLE_SERVICE" in
+
         frontend-blue)
           CANARY_SERVICE="frontend-green"
           ;;
+
         frontend-green)
           CANARY_SERVICE="frontend-blue"
           ;;
+
         *)
           echo "ERROR: Unsupported stable environment."
           exit 1
           ;;
+
       esac
 
-      echo "Stable environment: $STABLE_SERVICE"
-      echo "Canary environment: $CANARY_SERVICE"
+      echo "Stable environment : $STABLE_SERVICE"
+      echo "Canary environment : $CANARY_SERVICE"
+      echo "Canary image       : $CANARY_IMAGE"
 
-      printf 'STABLE_SERVICE=%s\nCANARY_SERVICE=%s\n' \
-        "$STABLE_SERVICE" "$CANARY_SERVICE" > canary.env
+      # ------------------------------------------------------
+      # Deploy Canary Image
+      # ------------------------------------------------------
 
-      printf 'CANARY_IMAGE=%s\n' \
-        "$ACR_SERVER/nexcart/frontend:$IMAGE_TAG" >> canary.env
-
-    # Deploy Canary image
-    - |
       kubectl set image deployment/"$CANARY_SERVICE" \
-        frontend="$ACR_SERVER/nexcart/frontend:$IMAGE_TAG" \
+        frontend="$CANARY_IMAGE" \
         -n "$K8S_NAMESPACE"
 
-    - kubectl rollout status deployment/"$CANARY_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+      verify_service "$CANARY_SERVICE"
 
-    - kubectl get pods -n "$K8S_NAMESPACE" -l app="$CANARY_SERVICE"
+      kubectl get pods \
+        -n "$K8S_NAMESPACE" \
+        -l app="$CANARY_SERVICE"
+
+      CANARY_GENERATION=$(get_generation "$CANARY_SERVICE")
+
+      # ------------------------------------------------------
+      # Save Canary Deployment Metadata
+      # ------------------------------------------------------
+
+      printf 'STABLE_SERVICE=%s\nCANARY_SERVICE=%s\nCANARY_IMAGE=%s\nCANARY_GENERATION=%s\n' \
+        "$STABLE_SERVICE" \
+        "$CANARY_SERVICE" \
+        "$CANARY_IMAGE" \
+        "$CANARY_GENERATION" > canary.env
+
+      echo "Canary deployment completed with 0% traffic."
 
   artifacts:
+
     reports:
       dotenv: canary.env
+
     expire_in: 2 hours
+
+    when: on_success
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "application" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
-      when: on_success
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
 
     - when: never
 
 
-# ------------------------------------------------------------
-# 02. Initial Canary Traffic
-# ------------------------------------------------------------
+# ============================================================
+# 03. Verify Canary Environment
+# ============================================================
+
+canary-verify-azure:
+
+  extends: .azure-canary-common
+
+  stage: deployment-verify
+
+  needs:
+    - job: canary-deploy-azure
+      artifacts: true
+
+  script:
+
+    - |
+      set -euo pipefail
+
+      : "${STABLE_SERVICE:?STABLE_SERVICE is required}"
+      : "${CANARY_SERVICE:?CANARY_SERVICE is required}"
+      : "${CANARY_IMAGE:?CANARY_IMAGE is required}"
+      : "${CANARY_GENERATION:?CANARY_GENERATION is required}"
+
+      case "$CANARY_SERVICE" in
+        frontend-blue|frontend-green) ;;
+        *) exit 1 ;;
+      esac
+
+      test "$STABLE_SERVICE" != "$CANARY_SERVICE"
+
+      # Verify current traffic distribution
+      CURRENT_STABLE=$(get_backends | jq -er '
+        select(([.[].weight] | sort) == [0,100])
+        | .[]
+        | select(.weight == 100)
+        | .name
+      ')
+
+      test "$CURRENT_STABLE" = "$STABLE_SERVICE"
+
+      # Verify deployed image and generation
+      test "$(get_image "$CANARY_SERVICE")" = "$CANARY_IMAGE"
+
+      test "$(get_generation "$CANARY_SERVICE")" = "$CANARY_GENERATION"
+
+      verify_service "$CANARY_SERVICE"
+
+      # Verify Canary frontend directly
+      kubectl port-forward svc/"$CANARY_SERVICE" :80 \
+        --address 127.0.0.1 \
+        -n "$K8S_NAMESPACE" \
+        > "$TEMP_DIR/port-forward.log" 2>&1 &
+
+      PF_PID=$!
+
+      trap 'kill "$PF_PID" 2>/dev/null || true; rm -rf "$TEMP_DIR"' EXIT
+
+      LOCAL_PORT=""
+
+      for attempt in $(seq 1 30); do
+
+        LOCAL_PORT=$(sed -n \
+          's/.*127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' \
+          "$TEMP_DIR/port-forward.log" | head -1)
+
+        if [ -n "$LOCAL_PORT" ]; then
+          break
+        fi
+
+        sleep 1
+
+      done
+
+      test -n "$LOCAL_PORT"
+
+      curl -fsS \
+        --connect-timeout 5 \
+        --max-time 15 \
+        "http://127.0.0.1:$LOCAL_PORT/" \
+        -o /dev/null
+
+      # Save successful verification metadata
+      printf 'VERIFIED_CANARY=%s\nVERIFIED_IMAGE=%s\nVERIFIED_GENERATION=%s\n' \
+        "$CANARY_SERVICE" \
+        "$CANARY_IMAGE" \
+        "$CANARY_GENERATION" > canary-verified.env
+
+      echo "Canary frontend verification completed."
+
+  artifacts:
+
+    reports:
+      dotenv: canary-verified.env
+
+    expire_in: 2 hours
+
+    when: on_success
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: on_success
+      allow_failure: false
+
+    - when: never
+
+
+# ============================================================
+# 04. Start Canary Traffic - 90% / 10%
+# ============================================================
 
 canary-start-azure:
 
@@ -125,62 +448,80 @@ canary-start-azure:
   stage: traffic-switch
 
   needs:
+
     - job: canary-deploy-azure
+      artifacts: true
+
+    - job: canary-verify-azure
       artifacts: true
 
   script:
 
-    # Verify current stable environment
     - |
-      CURRENT_STABLE=$(kubectl get httproute nexcart-route \
-        -n "$K8S_NAMESPACE" -o json |
-        jq -er '.spec.rules[1].backendRefs[] | select(.weight == 100) | .name')
+      set -euo pipefail
+
+      # Verify successful deployment and health check
+      : "${STABLE_SERVICE:?STABLE_SERVICE is required}"
+      : "${CANARY_SERVICE:?CANARY_SERVICE is required}"
+      : "${CANARY_IMAGE:?CANARY_IMAGE is required}"
+      : "${CANARY_GENERATION:?CANARY_GENERATION is required}"
+
+      test "$CANARY_SERVICE" = "${VERIFIED_CANARY:-}"
+      test "$CANARY_IMAGE" = "${VERIFIED_IMAGE:-}"
+      test "$CANARY_GENERATION" = "${VERIFIED_GENERATION:-}"
+
+      test "$CANARY_SERVICE" != "$STABLE_SERVICE"
+
+      # Verify current stable environment
+      BACKENDS=$(get_backends)
+
+      CURRENT_STABLE=$(echo "$BACKENDS" | jq -er '
+        select(([.[].weight] | sort) == [0,100])
+        | .[]
+        | select(.weight == 100)
+        | .name
+      ')
 
       test "$CURRENT_STABLE" = "$STABLE_SERVICE"
 
-      CURRENT_IMAGE=$(kubectl get deployment "$CANARY_SERVICE" \
-        -n "$K8S_NAMESPACE" \
-        -o jsonpath='{.spec.template.spec.containers[?(@.name=="frontend")].image}')
+      # Verify Canary version
+      test "$(get_image "$CANARY_SERVICE")" = "$CANARY_IMAGE"
 
-      test "$CURRENT_IMAGE" = "$CANARY_IMAGE"
+      test "$(get_generation "$CANARY_SERVICE")" = "$CANARY_GENERATION"
 
-    - kubectl rollout status deployment/"$CANARY_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+      verify_service "$STABLE_SERVICE"
+      verify_service "$CANARY_SERVICE"
 
-    # Route 90% Stable and 10% Canary traffic
-    - |
-      PATCH=$(jq -nc \
-        --arg stable "$STABLE_SERVICE" \
-        --arg canary "$CANARY_SERVICE" \
-        '[{
-          op: "replace",
-          path: "/spec/rules/1/backendRefs",
-          value: [
-            {name: $stable, port: 80, weight: 90},
-            {name: $canary, port: 80, weight: 10}
-          ]
-        }]')
+      # Configure initial Canary traffic
+      update_traffic "$BACKENDS" "$CANARY_SERVICE" 10
 
-      kubectl patch httproute nexcart-route \
-        -n "$K8S_NAMESPACE" \
-        --type=json \
-        -p "$PATCH"
+      kubectl describe httproute nexcart-route \
+        -n "$K8S_NAMESPACE"
 
-    - kubectl describe httproute nexcart-route -n "$K8S_NAMESPACE"
+      verify_application
 
-    - echo "Initial Canary traffic configured."
+      echo "=================================================="
+      echo "Initial Canary Traffic Configured"
+      echo "=================================================="
+      echo "Stable Environment : $STABLE_SERVICE"
+      echo "Stable Traffic     : 90%"
+      echo "Canary Environment : $CANARY_SERVICE"
+      echo "Canary Traffic     : 10%"
+      echo "Canary Image       : $CANARY_IMAGE"
+      echo "=================================================="
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "application" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
     - when: never
 
 
-# ------------------------------------------------------------
-# 03. Canary Traffic Promotion
-# ------------------------------------------------------------
+# ============================================================
+# 05. Canary Traffic Promotion
+# ============================================================
 
 canary-promote-azure:
 
@@ -188,96 +529,154 @@ canary-promote-azure:
 
   stage: traffic-switch
 
+  # Independent promotion of an existing Canary rollout
+  needs: []
+
   script:
 
-    # Validate target environment and traffic weight
     - |
+      set -euo pipefail
+
+      # ------------------------------------------------------
+      # Validate Canary Target
+      # ------------------------------------------------------
+
       case "${CANARY_TARGET:-}" in
+
         frontend-blue)
           STABLE_SERVICE="frontend-green"
           ;;
+
         frontend-green)
           STABLE_SERVICE="frontend-blue"
           ;;
+
         *)
           echo "ERROR: Invalid Canary target."
           exit 1
           ;;
+
       esac
 
+      # ------------------------------------------------------
+      # Validate Requested Traffic Weight
+      # ------------------------------------------------------
+
       case "${CANARY_WEIGHT:-}" in
-        10|25|50|100)
+
+        25|50|100)
           ;;
+
         *)
-          echo "ERROR: Allowed weights are 10, 25, 50 and 100."
+          echo "ERROR: Allowed promotion weights are 25, 50 and 100."
           exit 1
           ;;
+
       esac
+
+      # ------------------------------------------------------
+      # Verify Existing Canary Rollout
+      # ------------------------------------------------------
+
+      BACKENDS=$(get_backends)
+
+      CURRENT_WEIGHT=$(echo "$BACKENDS" |
+        jq -er --arg target "$CANARY_TARGET" '
+          .[] | select(.name == $target) | .weight
+        ')
+
+      case "$CURRENT_WEIGHT" in
+
+        10)
+          EXPECTED_WEIGHT=25
+          ;;
+
+        25)
+          EXPECTED_WEIGHT=50
+          ;;
+
+        50)
+          EXPECTED_WEIGHT=100
+          ;;
+
+        *)
+          echo "ERROR: No supported active Canary rollout."
+          exit 1
+          ;;
+
+      esac
+
+      if [ "$CANARY_WEIGHT" != "$EXPECTED_WEIGHT" ]; then
+
+        echo "ERROR: Invalid promotion sequence."
+        echo "Current weight: $CURRENT_WEIGHT"
+        echo "Next allowed weight: $EXPECTED_WEIGHT"
+
+        exit 1
+
+      fi
+
+      # ------------------------------------------------------
+      # Verify Both Environments
+      # ------------------------------------------------------
+
+      verify_service "$CANARY_TARGET"
+
+      verify_service "$STABLE_SERVICE"
+
+      echo "Canary image: $(get_image "$CANARY_TARGET")"
+
+      echo "Stable image: $(get_image "$STABLE_SERVICE")"
+
+      # ------------------------------------------------------
+      # Update Traffic Distribution
+      # ------------------------------------------------------
 
       STABLE_WEIGHT=$((100 - CANARY_WEIGHT))
 
-      echo "Stable traffic: $STABLE_WEIGHT%"
-      echo "Canary traffic: $CANARY_WEIGHT%"
+      update_traffic \
+        "$BACKENDS" \
+        "$CANARY_TARGET" \
+        "$CANARY_WEIGHT"
 
-    # Verify application versions
-    - kubectl rollout status deployment/"$CANARY_TARGET" -n "$K8S_NAMESPACE" --timeout=300s
+      kubectl describe httproute nexcart-route \
+        -n "$K8S_NAMESPACE"
 
-    - kubectl rollout status deployment/"$STABLE_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+      verify_application
 
-    # Verify an existing Canary rollout
-    - |
-      CURRENT_WEIGHT=$(kubectl get httproute nexcart-route \
-        -n "$K8S_NAMESPACE" -o json |
-        jq -er --arg target "$CANARY_TARGET" \
-        '.spec.rules[1].backendRefs[] | select(.name == $target) | .weight')
+      # ------------------------------------------------------
+      # Promotion Summary
+      # ------------------------------------------------------
 
-      if [[ "$CURRENT_WEIGHT" -le 0 || "$CURRENT_WEIGHT" -ge 100 ]]; then
-        echo "ERROR: No active Canary rollout for the selected target."
-        exit 1
+      echo "=================================================="
+      echo "Canary Traffic Promotion Completed"
+      echo "=================================================="
+      echo "Stable Environment : $STABLE_SERVICE"
+      echo "Stable Traffic     : $STABLE_WEIGHT%"
+      echo "Canary Environment : $CANARY_TARGET"
+      echo "Previous Weight    : $CURRENT_WEIGHT%"
+      echo "Current Weight     : $CANARY_WEIGHT%"
+      echo "=================================================="
+
+      if [ "$CANARY_WEIGHT" = "100" ]; then
+
+        echo "Canary rollout completed."
+        echo "$CANARY_TARGET is now the active environment."
+
       fi
-
-      if [[ "$CANARY_WEIGHT" -le "$CURRENT_WEIGHT" ]]; then
-        echo "ERROR: Promotion must increase the Canary weight."
-        exit 1
-      fi
-
-    # Update traffic distribution
-    - |
-      PATCH=$(jq -nc \
-        --arg stable "$STABLE_SERVICE" \
-        --arg canary "$CANARY_TARGET" \
-        --argjson stableWeight "$STABLE_WEIGHT" \
-        --argjson canaryWeight "$CANARY_WEIGHT" \
-        '[{
-          op: "replace",
-          path: "/spec/rules/1/backendRefs",
-          value: [
-            {name: $stable, port: 80, weight: $stableWeight},
-            {name: $canary, port: 80, weight: $canaryWeight}
-          ]
-        }]')
-
-      kubectl patch httproute nexcart-route \
-        -n "$K8S_NAMESPACE" \
-        --type=json \
-        -p "$PATCH"
-
-    - kubectl describe httproute nexcart-route -n "$K8S_NAMESPACE"
-
-    - echo "Canary traffic promotion completed."
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "promote" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
     - when: never
 
 
-# ------------------------------------------------------------
-# 04. Canary Rollback
-# ------------------------------------------------------------
+# ============================================================
+# 06. Canary Traffic Rollback
+# ============================================================
 
 canary-rollback-azure:
 
@@ -285,56 +684,77 @@ canary-rollback-azure:
 
   stage: rollback
 
+  # Independent emergency traffic rollback
+  needs: []
+
   script:
 
-    # Select the previous stable environment
     - |
+      set -euo pipefail
+
+      # ------------------------------------------------------
+      # Validate Rollback Target
+      # ------------------------------------------------------
+
       case "${ROLLBACK_TARGET:-}" in
-        frontend-blue)
-          BLUE_WEIGHT=100
-          GREEN_WEIGHT=0
+
+        frontend-blue|frontend-green)
+          echo "Rollback target: $ROLLBACK_TARGET"
           ;;
-        frontend-green)
-          BLUE_WEIGHT=0
-          GREEN_WEIGHT=100
-          ;;
+
         *)
           echo "ERROR: Invalid rollback target."
           exit 1
           ;;
+
       esac
 
-    - kubectl rollout status deployment/"$ROLLBACK_TARGET" -n "$K8S_NAMESPACE" --timeout=300s
+      # ------------------------------------------------------
+      # Verify Rollback Environment
+      # ------------------------------------------------------
 
-    # Restore 100% traffic to the stable version
-    - |
-      PATCH=$(jq -nc \
-        --argjson blue "$BLUE_WEIGHT" \
-        --argjson green "$GREEN_WEIGHT" \
-        '[{
-          op: "replace",
-          path: "/spec/rules/1/backendRefs",
-          value: [
-            {name: "frontend-blue", port: 80, weight: $blue},
-            {name: "frontend-green", port: 80, weight: $green}
-          ]
-        }]')
+      verify_service "$ROLLBACK_TARGET"
 
-      kubectl patch httproute nexcart-route \
-        -n "$K8S_NAMESPACE" \
-        --type=json \
-        -p "$PATCH"
+      echo "Rollback image: $(get_image "$ROLLBACK_TARGET")"
 
-    - kubectl describe httproute nexcart-route -n "$K8S_NAMESPACE"
+      BACKENDS=$(get_backends)
 
-    - curl -fsS --retry 5 --retry-delay 3 --max-time 30 "$APPLICATION_URL/" -o /dev/null
+      # ------------------------------------------------------
+      # Restore 100% Traffic to Selected Environment
+      # ------------------------------------------------------
 
-    - echo "Canary rollback completed."
+      update_traffic "$BACKENDS" "$ROLLBACK_TARGET" 100
+
+      kubectl describe httproute nexcart-route \
+        -n "$K8S_NAMESPACE"
+
+      # ------------------------------------------------------
+      # Verify Application
+      # ------------------------------------------------------
+
+      verify_application
+
+      # ------------------------------------------------------
+      # Rollback Summary
+      # ------------------------------------------------------
+
+      echo "=================================================="
+      echo "Canary Traffic Rollback Completed"
+      echo "=================================================="
+      echo "Active Environment : $ROLLBACK_TARGET"
+      echo "Traffic Allocation : 100%"
+      echo "Application URL    : ${APPLICATION_URL%/}"
+      echo "=================================================="
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "traffic-rollback" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_STRATEGY == "canary" && $ENABLE_CANARY == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
     - when: never
+
+
+# ============================================================
+# End of Canary Deployment Pipeline
+# ============================================================

@@ -1,5 +1,11 @@
 # ============================================================
 # NexCart Enterprise DevSecOps Pipeline
+# Parent-Child Pipeline Architecture
+# ============================================================
+
+
+# ============================================================
+# 01. Parent Pipeline Stages
 # ============================================================
 
 stages:
@@ -9,177 +15,210 @@ stages:
   - security
   - publish
   - downstream
-  
-  
- # - bootstrap
- # - plan
- # - infrastructure
-#  - acr-publish
- # - deploy
-#  - deployment-verify
- # - traffic-switch
- # - monitoring
-#  - rollback
-#  - destroy-plan
-#  - destroy
 
 
 # ============================================================
-# Default Runner Configuration
+# 02. Default Runner Configuration
 # ============================================================
 
 default:
+
   tags:
     - nexcart-runner
 
+
 # ============================================================
-# Pipeline Includes
+# 03. Pipeline Includes
 # ============================================================
-# Global Variables Please check in,  - local: 'ci/variables.yml' 
 
 include:
-  - local: 'ci/variables.yml'
-  - local: 'ci/backend-build.yml'
-  - local: 'ci/frontend-build.yml'
-  - local: 'ci/docker-build.yml'
-  - local: 'ci/quality.yml'
-  - local: 'ci/security.yml'
-  - local: 'ci/nexus-push.yml'
-#  - local: 'ci/terraform.yml'
-#  - local: 'ci/acr-push.yml'
-#  - local: 'ci/aks-deploy.yml'
-#  - local: 'ci/observability.yml'
-#  - local: "ci/helm-rollback.yml"
-#  - local: "ci/blue-green-deploy.yml"
-#  - local: "ci/canary-deploy.yml"
-#  - local: "ci/terraform-destroy.yml"
 
-  
+  # Global CI/CD Variables
+  - local: "ci/variables.yml"
 
+  # Application Build and Testing
+  - local: "ci/backend-build.yml"
+  - local: "ci/frontend-build.yml"
 
-# ============================================================
-# Downstream Pipelines
-# ============================================================
+  # Docker Image Build
+  - local: "ci/docker-build.yml"
 
-infrastructure-pipeline:
+  # Code Quality
+  - local: "ci/quality.yml"
 
-  stage: downstream
+  # Security Scanning
+  - local: "ci/security.yml"
 
-  trigger:
-    include:
-    #  - local: ".gitlab/ci/infrastructure-pipeline.yml"
-      - local: "ci/infrastructure-pipeline.yml"
-
-    strategy: mirror
-
-  rules:
-    - if: '$DEPLOY_CLOUD == "azure"'
-      when: manual
-      allow_failure: true
-
-    - when: never
-
-
-
-application-pipeline:
-
-  stage: downstream
-
-  trigger:
-    include:
-  #    - local: ".gitlab/ci/application-pipeline.yml"
-      - local: "ci/application-pipeline.yml"
-
-    strategy: mirror
-
-  rules:
-    - if: '$DEPLOY_CLOUD == "azure"'
-      when: manual
-      allow_failure: true
-
-    - when: never
+  # Nexus Image Publishing
+  - local: "ci/nexus-push.yml"
 
 
 # ============================================================
-# Runner Verification
+# 04. Runner Verification
 # ============================================================
 
 runner-test:
 
   stage: validate
 
+  timeout: 5m
+
   script:
+
     - echo "Verifying GitLab Runner..."
 
+    # System Information
     - hostname
     - whoami
+
+    # Required Tools
     - git --version
     - docker --version
     - terraform version
     - az version
     - kubectl version --client
     - helm version
+    - jq --version
+    - curl --version
 
+    # Docker Connectivity
     - docker info > /dev/null
 
     - echo "GitLab Runner verification completed."
 
+
 # ============================================================
-# Repository Validation
+# 05. Repository Validation
 # ============================================================
 
 validate:
 
   stage: validate
 
+  timeout: 10m
+
   script:
 
     - echo "Validating NexCart repository..."
+
+    # --------------------------------------------------------
+    # Project Structure
+    # --------------------------------------------------------
 
     - test -f README.md
     - test -d application
     - test -d docker
     - test -d docs
     - test -d observability
+    - test -d terraform
+    - test -d kubernetes
+    - test -d helm
+    - test -d ci
 
-    # Application Files
-
-    - test -f docker/docker-compose.yml
+    # --------------------------------------------------------
+    # Application Source Files
+    # --------------------------------------------------------
 
     - test -f application/user-service/pom.xml
     - test -f application/order-service/pom.xml
+
     - test -f application/product-service/package.json
     - test -f application/api-gateway/package.json
     - test -f application/frontend/package.json
+
     - test -f application/payment-service/requirements.txt
     - test -f application/notification-service/requirements.txt
 
+    # --------------------------------------------------------
+    # Docker Configuration
+    # --------------------------------------------------------
+
+    - test -f docker/docker-compose.yml
+
+    # --------------------------------------------------------
+    # Parent Pipeline Configuration
+    # --------------------------------------------------------
+
+    - test -f .gitlab-ci.yml
+    - test -f ci/variables.yml
+    - test -f ci/backend-build.yml
+    - test -f ci/frontend-build.yml
+    - test -f ci/docker-build.yml
+    - test -f ci/quality.yml
+    - test -f ci/security.yml
+    - test -f ci/nexus-push.yml
+
+    # --------------------------------------------------------
+    # Infrastructure Child Pipeline
+    # --------------------------------------------------------
+
+    - test -f ci/infrastructure-pipeline.yml
+    - test -f ci/terraform.yml
+    - test -f ci/terraform-destroy.yml
+    - test -f ci/observability-deploy.yml
+
+    # --------------------------------------------------------
+    # Application Child Pipeline
+    # --------------------------------------------------------
+
+    - test -f ci/application-pipeline.yml
+    - test -f ci/acr-push.yml
+    - test -f ci/aks-deploy.yml
+    - test -f ci/helm-rollback.yml
+    - test -f ci/blue-green-deploy.yml
+    - test -f ci/canary-deploy.yml
+
+    # --------------------------------------------------------
     # Kubernetes Secrets
+    # --------------------------------------------------------
 
     - test -f ci/create-k8s-secrets.sh
     - bash -n ci/create-k8s-secrets.sh
 
-    # SSL/TLS
+    # --------------------------------------------------------
+    # Terraform Infrastructure Cleanup
+    # --------------------------------------------------------
+
+    - test -f Scripts/terraform_cleanup.sh
+    - bash -n Scripts/terraform_cleanup.sh
+
+    # --------------------------------------------------------
+    # SSL/TLS Configuration
+    # --------------------------------------------------------
 
     - test -f kubernetes/cert-manager/01-clusterissuer-staging.yaml
     - test -f kubernetes/cert-manager/02-clusterissuer-prod.yaml
     - test -f kubernetes/cert-manager/03-certificate-staging.yaml
     - test -f kubernetes/cert-manager/04-certificate.yaml
+
     - test -f helm/nexcart/templates/https-redirect.yaml
 
-    # Observability
+    # --------------------------------------------------------
+    # Observability Configuration
+    # --------------------------------------------------------
 
     - test -f observability/values/monitoring-values.yaml
     - test -f observability/alerts/alert-rules.yaml
+
     - test -f observability/install-observability.sh
     - test -f observability/uninstall-observability.sh
-    
+
     - bash -n observability/install-observability.sh
     - bash -n observability/uninstall-observability.sh
 
-    # Helm Validation
+    # --------------------------------------------------------
+    # Helm Chart Validation
+    # --------------------------------------------------------
+
+    - test -f "$HELM_CHART_PATH/Chart.yaml"
+    - test -f "$HELM_CHART_PATH/values.yaml"
+    - test -f "$HELM_CHART_PATH/values-dev.yaml"
 
     - helm lint "$HELM_CHART_PATH" -f "$HELM_CHART_PATH/values-dev.yaml"
+
+    # --------------------------------------------------------
+    # Validate Helm Chart Without TLS
+    # --------------------------------------------------------
 
     - |
       helm template "$HELM_RELEASE_NAME" \
@@ -189,6 +228,10 @@ validate:
         --set gateway.tls.enabled=false \
         --set gateway.tls.redirectEnabled=false \
         > /dev/null
+
+    # --------------------------------------------------------
+    # Validate Helm Chart With TLS
+    # --------------------------------------------------------
 
     - |
       helm template "$HELM_RELEASE_NAME" \
@@ -200,3 +243,64 @@ validate:
         > /dev/null
 
     - echo "NexCart repository validation completed successfully."
+
+
+# ============================================================
+# 06. Infrastructure Child Pipeline
+# ============================================================
+
+infrastructure-pipeline:
+
+  stage: downstream
+
+  trigger:
+
+    include:
+      - local: "ci/infrastructure-pipeline.yml"
+
+    strategy: mirror
+
+    forward:
+      yaml_variables: true
+      pipeline_variables: true
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
+
+# ============================================================
+# 07. Application Child Pipeline
+# ============================================================
+
+application-pipeline:
+
+  stage: downstream
+
+  trigger:
+
+    include:
+      - local: "ci/application-pipeline.yml"
+
+    strategy: mirror
+
+    forward:
+      yaml_variables: true
+      pipeline_variables: true
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
+
+# ============================================================
+# End of NexCart Enterprise DevSecOps Pipeline
+# ============================================================

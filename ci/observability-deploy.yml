@@ -1,5 +1,6 @@
 # ============================================================
-# NexCart Azure AKS Observability Deployment
+# NexCart - Azure AKS Observability Deployment
+# Infrastructure Child Pipeline
 # ============================================================
 
 observability-deploy:
@@ -9,26 +10,31 @@ observability-deploy:
   tags:
     - nexcart-runner
 
- # needs:
+  # Independent monitoring deployment
   needs: []
-  #  - job: aks-deploy
-  #    artifacts: false
 
   timeout: 60m
 
-  resource_group: nexcart-azure-dev
+  resource_group: nexcart-dev
+
+  interruptible: false
 
   script:
-    - |
-      set -eu
 
-      export AZURE_CONFIG_DIR=$(mktemp -d)
+    - |
+      set -euo pipefail
+
+      # ------------------------------------------------------
+      # 01. Configure Temporary Authentication
+      # ------------------------------------------------------
+
+      export AZURE_CONFIG_DIR="$(mktemp -d)"
       export KUBECONFIG="$AZURE_CONFIG_DIR/kubeconfig"
 
       trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
 
       # ------------------------------------------------------
-      # 01. Validate Required Variables
+      # 02. Validate Required Variables
       # ------------------------------------------------------
 
       : "${ARM_CLIENT_ID:?ARM_CLIENT_ID is required}"
@@ -36,12 +42,16 @@ observability-deploy:
       : "${ARM_TENANT_ID:?ARM_TENANT_ID is required}"
       : "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID is required}"
 
+      : "${AZURE_RESOURCE_GROUP:?AZURE_RESOURCE_GROUP is required}"
+      : "${AKS_NAME:?AKS_NAME is required}"
+      : "${K8S_NAMESPACE:?K8S_NAMESPACE is required}"
+
       : "${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}"
       : "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}"
       : "${MONITORING_CHART_VERSION:?MONITORING_CHART_VERSION is required}"
 
       # ------------------------------------------------------
-      # 02. Azure Authentication
+      # 03. Azure Authentication
       # ------------------------------------------------------
 
       echo "Authenticating with Azure..."
@@ -55,8 +65,23 @@ observability-deploy:
       az account set \
         --subscription "$ARM_SUBSCRIPTION_ID"
 
+      test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
+
+      az account show -o table
+
       # ------------------------------------------------------
-      # 03. Configure AKS Credentials
+      # 04. Verify AKS Availability
+      # ------------------------------------------------------
+
+      echo "Verifying AKS cluster availability..."
+
+      az aks show \
+        --resource-group "$AZURE_RESOURCE_GROUP" \
+        --name "$AKS_NAME" \
+        --output none
+
+      # ------------------------------------------------------
+      # 05. Configure AKS Credentials
       # ------------------------------------------------------
 
       echo "Configuring AKS credentials..."
@@ -70,22 +95,47 @@ observability-deploy:
 
       kubectl get nodes
 
-      # ------------------------------------------------------
-      # 04. Verify NexCart Application
-      # ------------------------------------------------------
-
-      echo "Verifying NexCart application..."
-
-      kubectl get namespace "$K8S_NAMESPACE"
-
-      kubectl get pods -n "$K8S_NAMESPACE"
-
-      kubectl get deployments -n "$K8S_NAMESPACE"
+      kubectl wait \
+        --for=condition=Ready \
+        nodes --all \
+        --timeout=300s
 
       kubectl get storageclass
 
       # ------------------------------------------------------
-      # 05. Deploy Monitoring Stack
+      # 06. Verify NexCart Application
+      # ------------------------------------------------------
+
+      echo "Checking NexCart application namespace..."
+
+      APP_NAMESPACE=$(kubectl get namespace "$K8S_NAMESPACE" \
+        --ignore-not-found -o name)
+
+      if [ -n "$APP_NAMESPACE" ]; then
+
+        kubectl get pods -n "$K8S_NAMESPACE"
+
+        kubectl get deployments -n "$K8S_NAMESPACE"
+
+      else
+
+        echo "WARNING: NexCart application is not deployed."
+        echo "Continuing with infrastructure monitoring deployment."
+
+      fi
+
+      # ------------------------------------------------------
+      # 07. Validate Observability Installation Script
+      # ------------------------------------------------------
+
+      echo "Validating observability installation script..."
+
+      test -f observability/install-observability.sh
+
+      bash -n observability/install-observability.sh
+
+      # ------------------------------------------------------
+      # 08. Deploy Monitoring Stack
       # ------------------------------------------------------
 
       echo "Deploying observability stack..."
@@ -93,10 +143,18 @@ observability-deploy:
       bash observability/install-observability.sh
 
       # ------------------------------------------------------
-      # 06. Final Monitoring Verification
+      # 09. Verify Monitoring Deployment
       # ------------------------------------------------------
 
+      echo "Verifying monitoring resources..."
+
+      helm list -n monitoring
+
       kubectl get pods -n monitoring
+
+      kubectl get deployments -n monitoring
+
+      kubectl get statefulsets -n monitoring
 
       kubectl get svc -n monitoring
 
@@ -106,29 +164,41 @@ observability-deploy:
         -n monitoring
 
       # ------------------------------------------------------
-      # 07. Deployment Summary
+      # 10. Verify Monitoring Pod Readiness
+      # ------------------------------------------------------
+
+      kubectl wait \
+        --for=condition=Ready \
+        pods --all \
+        -n monitoring \
+        --timeout=600s
+
+      # ------------------------------------------------------
+      # 11. Deployment Summary
       # ------------------------------------------------------
 
       echo "=================================================="
       echo "NexCart Observability Deployment Completed"
       echo "=================================================="
-      echo "AKS Cluster   : $AKS_NAME"
-      echo "Namespace     : monitoring"
-      echo "Prometheus    : Enabled"
-      echo "Grafana       : Enabled"
-      echo "Alertmanager  : Enabled"
-      echo "Custom Alerts : Configured"
+      echo "Cloud Platform : Azure"
+      echo "AKS Cluster    : $AKS_NAME"
+      echo "Resource Group : $AZURE_RESOURCE_GROUP"
+      echo "Namespace      : monitoring"
+      echo "Prometheus     : Enabled"
+      echo "Grafana        : Enabled"
+      echo "Alertmanager   : Enabled"
+      echo "Custom Alerts  : Configured"
       echo "=================================================="
 
- # rules:
- #   - if: '$CI_COMMIT_BRANCH'
- #   - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "monitoring"'
-  #    when: manual
-   #   allow_failure: true
-
   rules:
-  - if: '$DEPLOY_CLOUD == "azure"'
-    when: manual
-    allow_failure: true
 
-  - when: never
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
+
+# ============================================================
+# End of Observability Deployment Pipeline
+# ============================================================

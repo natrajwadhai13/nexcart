@@ -1,5 +1,11 @@
 # ============================================================
 # NexCart - Azure AKS Helm Rollback
+# Application Child Pipeline
+# ============================================================
+
+
+# ============================================================
+# 01. Common Azure Rollback Configuration
 # ============================================================
 
 .azure-rollback-common:
@@ -11,32 +17,79 @@
 
   before_script:
 
+    # --------------------------------------------------------
+    # Configure Temporary Authentication
+    # --------------------------------------------------------
+
     - export TEMP_DIR="$(mktemp -d)"
     - trap 'rm -rf "$TEMP_DIR"' EXIT
 
     - export AZURE_CONFIG_DIR="$TEMP_DIR/azure"
     - export KUBECONFIG="$TEMP_DIR/kubeconfig"
 
-    # Azure authentication
+    # --------------------------------------------------------
+    # Validate Required Variables
+    # --------------------------------------------------------
+
+    - test -n "$ARM_CLIENT_ID"
+    - test -n "$ARM_CLIENT_SECRET"
+    - test -n "$ARM_TENANT_ID"
+    - test -n "$ARM_SUBSCRIPTION_ID"
+
+    - test -n "$AZURE_RESOURCE_GROUP"
+    - test -n "$AKS_NAME"
+    - test -n "$K8S_NAMESPACE"
+    - test -n "$HELM_RELEASE_NAME"
+
+    # --------------------------------------------------------
+    # Azure Authentication
+    # --------------------------------------------------------
+
+    - echo "Authenticating with Azure..."
+
     - az login --service-principal --username "$ARM_CLIENT_ID" --password "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID" --output none
 
     - az account set --subscription "$ARM_SUBSCRIPTION_ID"
 
-    # Configure AKS credentials
+    - test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
+
+    # --------------------------------------------------------
+    # Verify AKS Availability
+    # --------------------------------------------------------
+
+    - az aks show --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --output none
+
+    # --------------------------------------------------------
+    # Configure AKS Credentials
+    # --------------------------------------------------------
+
     - az aks get-credentials --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --overwrite-existing
 
     - kubectl config current-context
 
+    - kubectl get nodes
 
-# ------------------------------------------------------------
-# 01. Display Helm Release History
-# ------------------------------------------------------------
+    # --------------------------------------------------------
+    # Verify Application Namespace and Helm Release
+    # --------------------------------------------------------
+
+    - kubectl get namespace "$K8S_NAMESPACE"
+
+    - helm status "$HELM_RELEASE_NAME" -n "$K8S_NAMESPACE" > /dev/null
+
+
+# ============================================================
+# 02. Display Helm Release History
+# ============================================================
 
 helm-history-azure:
 
   extends: .azure-rollback-common
 
   stage: rollback
+
+  # Independent Helm history verification
+  needs: []
 
   timeout: 10m
 
@@ -46,19 +99,24 @@ helm-history-azure:
 
     - helm history "$HELM_RELEASE_NAME" -n "$K8S_NAMESPACE"
 
+    - echo "Displaying current Helm release status..."
+
     - helm status "$HELM_RELEASE_NAME" -n "$K8S_NAMESPACE"
+
+    - echo "Select the required revision for rollback."
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "rollback" && $CI_COMMIT_REF_PROTECTED == "true"'
-      when: on_success
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
 
     - when: never
 
 
-# ------------------------------------------------------------
-# 02. Helm Rollback
-# ------------------------------------------------------------
+# ============================================================
+# 03. Helm Application Rollback
+# ============================================================
 
 helm-rollback-azure:
 
@@ -66,50 +124,167 @@ helm-rollback-azure:
 
   stage: rollback
 
-  timeout: 20m
+  timeout: 30m
 
   resource_group: nexcart-dev
 
-  needs:
-    - job: helm-history-azure
+  # Independent rollback using existing Helm revisions
+  needs: []
 
   script:
 
-    # Validate rollback revision
     - |
+      set -euo pipefail
+
+      # ------------------------------------------------------
+      # 01. Validate Required Variables
+      # ------------------------------------------------------
+
+      : "${APPLICATION_URL:?APPLICATION_URL is required}"
+
+      # ------------------------------------------------------
+      # 02. Validate Rollback Revision
+      # ------------------------------------------------------
+
       if [[ ! "${ROLLBACK_REVISION:-}" =~ ^[1-9][0-9]*$ ]]; then
+
         echo "ERROR: Enter a valid Helm rollback revision."
+        echo "Run helm-history-azure to check available revisions."
+
         exit 1
+
       fi
 
-    - helm get manifest "$HELM_RELEASE_NAME" --revision "$ROLLBACK_REVISION" -n "$K8S_NAMESPACE" > /dev/null
+      echo "Requested rollback revision: $ROLLBACK_REVISION"
 
-    # Perform rollback
-    - echo "Rolling back NexCart Helm release..."
+      # ------------------------------------------------------
+      # 03. Display Current Helm Release History
+      # ------------------------------------------------------
 
-    - helm rollback "$HELM_RELEASE_NAME" "$ROLLBACK_REVISION" -n "$K8S_NAMESPACE" --wait --timeout 10m
+      helm history "$HELM_RELEASE_NAME" \
+        -n "$K8S_NAMESPACE"
 
-    # Verify rollback
-    - helm status "$HELM_RELEASE_NAME" -n "$K8S_NAMESPACE"
+      # ------------------------------------------------------
+      # 04. Verify Requested Revision
+      # ------------------------------------------------------
 
-    - helm history "$HELM_RELEASE_NAME" -n "$K8S_NAMESPACE"
+      echo "Verifying requested Helm revision..."
 
-    - kubectl get deployments -n "$K8S_NAMESPACE"
+      helm get manifest "$HELM_RELEASE_NAME" \
+        --revision "$ROLLBACK_REVISION" \
+        -n "$K8S_NAMESPACE" \
+        > /dev/null
 
-    - kubectl get pods -n "$K8S_NAMESPACE"
+      echo "Requested Helm revision exists."
 
-    - kubectl get httproute -n "$K8S_NAMESPACE"
+      # ------------------------------------------------------
+      # 05. Perform Helm Rollback
+      # ------------------------------------------------------
 
-    - curl -fsS --max-time 30 "$APPLICATION_URL/" -o /dev/null
+      echo "Rolling back NexCart Helm release..."
 
-    - curl -fsS --max-time 30 "$APPLICATION_URL/api/health/services"
+      helm rollback "$HELM_RELEASE_NAME" \
+        "$ROLLBACK_REVISION" \
+        -n "$K8S_NAMESPACE" \
+        --wait \
+        --timeout 10m
 
-    - echo "Helm rollback completed."
+      # ------------------------------------------------------
+      # 06. Verify Helm Release
+      # ------------------------------------------------------
+
+      helm status "$HELM_RELEASE_NAME" \
+        -n "$K8S_NAMESPACE"
+
+      helm history "$HELM_RELEASE_NAME" \
+        -n "$K8S_NAMESPACE"
+
+      # ------------------------------------------------------
+      # 07. Verify Kubernetes Resources
+      # ------------------------------------------------------
+
+      kubectl get deployments \
+        -n "$K8S_NAMESPACE"
+
+      kubectl get pods \
+        -n "$K8S_NAMESPACE" \
+        -o wide
+
+      kubectl get svc \
+        -n "$K8S_NAMESPACE"
+
+      kubectl get gateway,httproute \
+        -n "$K8S_NAMESPACE"
+
+      # ------------------------------------------------------
+      # 08. Verify Application Connectivity
+      # ------------------------------------------------------
+
+      echo "Verifying application connectivity..."
+
+      APP_URL="${APPLICATION_URL%/}"
+
+      curl -fsS \
+        --retry 5 \
+        --retry-delay 10 \
+        --connect-timeout 5 \
+        --max-time 30 \
+        "$APP_URL/" \
+        -o /dev/null
+
+      # ------------------------------------------------------
+      # 09. Verify Application Service Health
+      # ------------------------------------------------------
+
+      echo "Verifying application service health..."
+
+      curl -fsS \
+        --retry 5 \
+        --retry-delay 10 \
+        --connect-timeout 5 \
+        --max-time 30 \
+        "$APP_URL/api/health/services"
+
+      echo ""
+
+      # ------------------------------------------------------
+      # 10. Verify Product API
+      # ------------------------------------------------------
+
+      echo "Verifying Product API..."
+
+      curl -fsS \
+        --connect-timeout 5 \
+        --max-time 30 \
+        "$APP_URL/api/products" \
+        -o /dev/null
+
+      # ------------------------------------------------------
+      # 11. Rollback Summary
+      # ------------------------------------------------------
+
+      echo "=================================================="
+      echo "NexCart Helm Rollback Completed"
+      echo "=================================================="
+      echo "Cloud Platform    : Azure"
+      echo "Resource Group    : $AZURE_RESOURCE_GROUP"
+      echo "AKS Cluster       : $AKS_NAME"
+      echo "Namespace         : $K8S_NAMESPACE"
+      echo "Helm Release      : $HELM_RELEASE_NAME"
+      echo "Target Revision   : $ROLLBACK_REVISION"
+      echo "Application URL   : $APP_URL"
+      echo "Status            : Rollback Completed"
+      echo "=================================================="
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "rollback" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
     - when: never
+
+
+# ============================================================
+# End of Helm Rollback Pipeline
+# ============================================================

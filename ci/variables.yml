@@ -14,10 +14,14 @@ variables:
       - "azure"
       - "aws"
       - "gcp"
-    description: "Select cloud platform"
+    description: "Select cloud platform."
 
   # ----------------------------------------------------------
-  # 02. Deployment Mode
+  # 02. Deployment Mode - Legacy Configuration
+  # ----------------------------------------------------------
+  # Retained temporarily for backward compatibility.
+  # Updated Infrastructure and Application jobs do not
+  # depend on DEPLOY_MODE.
   # ----------------------------------------------------------
 
   DEPLOY_MODE:
@@ -31,7 +35,7 @@ variables:
       - "traffic-rollback"
       - "promote"
       - "destroy"
-    description: "Select deployment operation"
+    description: "Legacy deployment mode for backward compatibility."
 
   # ----------------------------------------------------------
   # 03. Deployment Strategy
@@ -43,7 +47,7 @@ variables:
       - "rolling"
       - "blue-green"
       - "canary"
-    description: "Select application deployment strategy"
+    description: "Select application deployment strategy."
 
   # ----------------------------------------------------------
   # 04. Docker Images
@@ -75,46 +79,57 @@ variables:
 
   ROLLBACK_REVISION:
     value: ""
-    description: "Enter Helm revision for rollback"
+    description: "Enter the target Helm revision for rollback."
 
   # ----------------------------------------------------------
   # 08. Blue-Green Deployment
   # ----------------------------------------------------------
 
-  ENABLE_BLUE_GREEN: "false"
+  ENABLE_BLUE_GREEN:
+    value: "false"
+    options:
+      - "false"
+      - "true"
+    description: "Enable Blue-Green frontend deployment."
 
   # ----------------------------------------------------------
   # 09. Canary Deployment
   # ----------------------------------------------------------
 
-  ENABLE_CANARY: "false"
+  ENABLE_CANARY:
+    value: "false"
+    options:
+      - "false"
+      - "true"
+    description: "Enable Canary frontend deployment."
 
   CANARY_TARGET:
-    value: "frontend-green"
+    value: ""
     options:
+      - ""
       - "frontend-blue"
       - "frontend-green"
-    description: "Select Canary target environment"
+    description: "Select the Canary target environment."
 
   CANARY_WEIGHT:
-    value: "10"
+    value: "25"
     options:
-      - "10"
       - "25"
       - "50"
       - "100"
-    description: "Select Canary traffic percentage"
+    description: "Select the next Canary promotion weight."
 
   # ----------------------------------------------------------
   # 10. Blue-Green and Canary Traffic Rollback
   # ----------------------------------------------------------
 
   ROLLBACK_TARGET:
-    value: "frontend-blue"
+    value: ""
     options:
+      - ""
       - "frontend-blue"
       - "frontend-green"
-    description: "Select stable frontend for traffic rollback"
+    description: "Select the previous stable frontend."
 
   # ----------------------------------------------------------
   # 11. Terraform Infrastructure Destroy
@@ -122,14 +137,16 @@ variables:
 
   DESTROY_CONFIRM:
     value: ""
-    description: "Enter DESTROY to confirm infrastructure deletion"
+    description: "Enter DESTROY in the manual destroy job."
 
   # ----------------------------------------------------------
   # 12. Code Quality - SonarQube
   # ----------------------------------------------------------
 
   ENABLE_SONARQUBE: "false"
+
   SONAR_SCANNER_IMAGE: "sonarsource/sonar-scanner-cli:latest"
+
   SONAR_HOST_URL: "http://sonarqube.example.com:9000"
 
   # ----------------------------------------------------------
@@ -145,6 +162,7 @@ variables:
   # ----------------------------------------------------------
 
   ENABLE_NEXUS: "false"
+
   NEXUS_REGISTRY: "nexus.example.com:8082"
   NEXUS_USERNAME: "admin"
 
@@ -170,6 +188,7 @@ variables:
   GRAFANA_ADMIN_USER: "admin"
   MONITORING_CHART_VERSION: "94.5.0"
 
+
   # ==========================================================
   # 18. GitLab CI/CD Settings - Sensitive Variables
   # ==========================================================
@@ -178,7 +197,7 @@ variables:
   # GitLab > Settings > CI/CD > Variables
   #
   # Never commit actual passwords, tokens or client secrets.
-  # Configure masking and protection wherever supported.
+  # Enable masking and protection wherever supported.
   #
   # ==========================================================
 
@@ -216,6 +235,7 @@ variables:
   # ----------------------------------------------------------
 
   # GRAFANA_ADMIN_PASSWORD: "<grafana-password>"
+
 
 # ============================================================
 # End of Global GitLab CI/CD Variables

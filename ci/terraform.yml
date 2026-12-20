@@ -1,46 +1,76 @@
 # ============================================================
-# Terraform CI/CD
-# NexCart - Azure / AWS / GCP
+# NexCart - Multi-Cloud Terraform CI/CD
+# Azure / AWS / GCP
+# Infrastructure Child Pipeline
 # ============================================================
 
+
 # ============================================================
-# 1. TERRAFORM VALIDATION
+# 01. Common Terraform Configuration
+# ============================================================
+
+.terraform-common:
+
+  tags:
+    - nexcart-runner
+
+  variables:
+    TF_IN_AUTOMATION: "true"
+    TF_INPUT: "false"
+
+  interruptible: false
+
+
+# ============================================================
+# 02. Terraform Validation - Multi-Cloud
 # ============================================================
 
 terraform_validate:
+
+  extends: .terraform-common
+
   stage: validate
-  tags:
-    - nexcart-runner
 
   parallel:
     matrix:
       - TF_CLOUD: "azure"
         TF_ENV: "dev"
+
       - TF_CLOUD: "aws"
         TF_ENV: "dev"
+
       - TF_CLOUD: "gcp"
         TF_ENV: "dev"
 
   script:
-    - "echo 'Terraform Validation'"
-    - "echo Cloud: ${TF_CLOUD}"
-    - "echo Environment: ${TF_ENV}"
-    - "cd terraform/${TF_CLOUD}/nexcart-infra"
-    - "terraform version"
-    - "terraform init -backend=false -input=false"
-    - "terraform fmt -check -recursive"
-    - "terraform validate"
+
+    - echo "Terraform Validation"
+    - echo "Cloud - ${TF_CLOUD}"
+    - echo "Environment - ${TF_ENV}"
+
+    - cd terraform/${TF_CLOUD}/nexcart-infra
+
+    - terraform version
+    - terraform init -backend=false -input=false
+    - terraform fmt -check -recursive
+    - terraform validate
+
+  rules:
+
+    - when: on_success
+
+  allow_failure: false
 
 
 # ============================================================
-# 2. AZURE TERRAFORM BACKEND BOOTSTRAP
+# 03. Azure Terraform Backend Bootstrap
 # ============================================================
 
 terraform_bootstrap_azure:
-  stage: bootstrap
 
-  tags:
-    - nexcart-runner
+  extends: .terraform-common
+
+  stage: bootstrap
 
   variables:
     TFSTATE_RG: "rg-nexcart-tfstate"
@@ -48,14 +78,21 @@ terraform_bootstrap_azure:
     TFSTATE_CONTAINER: "tfstate"
     AZURE_LOCATION: "centralindia"
 
-  resource_group: nexcart-azure-bootstrap
+  resource_group: nexcart-dev
+
+  timeout: 20m
 
   script:
+
     - |
       set -euo pipefail
 
       export AZURE_CONFIG_DIR=$(mktemp -d)
       trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+      # ------------------------------------------------------
+      # Azure Authentication
+      # ------------------------------------------------------
 
       echo "Authenticating with Azure..."
 
@@ -67,6 +104,8 @@ terraform_bootstrap_azure:
 
       az account set \
         --subscription "$ARM_SUBSCRIPTION_ID"
+
+      test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
 
       # ------------------------------------------------------
       # Check and Create Resource Group
@@ -87,7 +126,9 @@ terraform_bootstrap_azure:
         echo "Resource group created successfully."
 
       else
+
         echo "Resource group already exists."
+
       fi
 
       # ------------------------------------------------------
@@ -116,7 +157,9 @@ terraform_bootstrap_azure:
         echo "Storage account created successfully."
 
       else
+
         echo "Storage account already exists."
+
       fi
 
       # ------------------------------------------------------
@@ -142,7 +185,9 @@ terraform_bootstrap_azure:
         echo "State container created successfully."
 
       else
+
         echo "State container already exists."
+
       fi
 
       # ------------------------------------------------------
@@ -177,7 +222,9 @@ terraform_bootstrap_azure:
         echo "Storage Blob Data Contributor role assigned."
 
       else
+
         echo "Required storage role already exists."
+
       fi
 
       # ------------------------------------------------------
@@ -200,8 +247,10 @@ terraform_bootstrap_azure:
         fi
 
         if [ "$attempt" -eq 30 ]; then
+
           echo "ERROR: Terraform backend is not accessible."
           exit 1
+
         fi
 
         echo "Waiting for storage access and RBAC propagation..."
@@ -212,191 +261,319 @@ terraform_bootstrap_azure:
       echo "Terraform backend bootstrap completed successfully."
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
+
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
-
-# ============================================================
-# 3. AZURE TERRAFORM PLAN
-# ============================================================
-
-terraform_plan_azure:
-  stage: plan
-  tags:
-    - nexcart-runner
-
-  needs:
-    - job: terraform_bootstrap_azure
-      artifacts: false
-
-  resource_group: nexcart-azure-dev
-
-  script:
-    - "echo 'Terraform Plan - Azure'"
-    - "cd terraform/azure/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
-
-  artifacts:
-    name: "terraform-plan-azure-dev"
-    paths:
-      - terraform/azure/nexcart-infra/tfplan
-    expire_in: 1 day
-    access: maintainer
-
-  rules:
-  #  - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
-  #    when: manual
-  #    allow_failure: false
-
-    - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "infrastructure")'
     - when: never
 
 
 # ============================================================
-# 4. AZURE TERRAFORM APPLY
+# 04. Azure Terraform Plan
+# ============================================================
+
+terraform_plan_azure:
+
+  extends: .terraform-common
+
+  stage: plan
+
+  resource_group: nexcart-dev
+
+  timeout: 20m
+
+  needs:
+    - job: terraform_validate
+      artifacts: false
+
+  script:
+
+    - echo "Terraform Plan - Azure"
+
+    - cd terraform/azure/nexcart-infra
+
+    - terraform version
+
+    - rm -f tfplan
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    - terraform validate
+
+    - terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan
+
+  artifacts:
+
+    name: "terraform-plan-azure-dev-$CI_PIPELINE_ID"
+
+    paths:
+      - terraform/azure/nexcart-infra/tfplan
+
+    expire_in: 1 day
+    access: maintainer
+    when: on_success
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
+
+# ============================================================
+# 05. Azure Terraform Apply
 # ============================================================
 
 terraform_apply_azure:
+
+  extends: .terraform-common
+
   stage: infrastructure
-  tags:
-    - nexcart-runner
+
+  resource_group: nexcart-dev
+
+  timeout: 45m
 
   needs:
     - job: terraform_plan_azure
       artifacts: true
 
-  resource_group: nexcart-azure-dev
-
   script:
-    - "echo 'Terraform Apply - Azure'"
-    - "cd terraform/azure/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
+
+    - echo "Terraform Apply - Azure"
+
+    - cd terraform/azure/nexcart-infra
+
+    # Verify saved Terraform plan
+    - test -s tfplan
+
+    - terraform version
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    # Apply reviewed Terraform plan
+    - terraform apply -input=false -lock-timeout=5m tfplan
+
+    - echo "Azure infrastructure deployment completed."
 
   rules:
-   # - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
-    - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "infrastructure")'
+
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
+      allow_failure: true
+
     - when: never
-      allow_failure: false
+
 
 # ============================================================
-# 5. AWS TERRAFORM PLAN
+# 06. AWS Terraform Plan
 # ============================================================
 
 terraform_plan_aws:
+
+  extends: .terraform-common
+
   stage: plan
-  tags:
-    - nexcart-runner
 
   resource_group: nexcart-aws-dev
 
+  timeout: 20m
+
+  needs:
+    - job: terraform_validate
+      artifacts: false
+
   script:
-    - "echo 'Terraform Plan - AWS'"
-    - "cd terraform/aws/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
+
+    - echo "Terraform Plan - AWS"
+
+    - cd terraform/aws/nexcart-infra
+
+    - terraform version
+
+    - rm -f tfplan
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    - terraform validate
+
+    - terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan
 
   artifacts:
-    name: "terraform-plan-aws-dev"
+
+    name: "terraform-plan-aws-dev-$CI_PIPELINE_ID"
+
     paths:
       - terraform/aws/nexcart-infra/tfplan
+
     expire_in: 1 day
     access: maintainer
+    when: on_success
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "aws"'
+
+    - if: '$DEPLOY_CLOUD == "aws" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
+
+    - when: never
 
 
 # ============================================================
-# 6. AWS TERRAFORM APPLY
+# 07. AWS Terraform Apply
 # ============================================================
 
 terraform_apply_aws:
+
+  extends: .terraform-common
+
   stage: infrastructure
-  tags:
-    - nexcart-runner
+
+  resource_group: nexcart-aws-dev
+
+  timeout: 45m
 
   needs:
     - job: terraform_plan_aws
       artifacts: true
 
-  resource_group: nexcart-aws-dev
-
   script:
-    - "echo 'Terraform Apply - AWS'"
-    - "cd terraform/aws/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
+
+    - echo "Terraform Apply - AWS"
+
+    - cd terraform/aws/nexcart-infra
+
+    - test -s tfplan
+
+    - terraform version
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    - terraform apply -input=false -lock-timeout=5m tfplan
+
+    - echo "AWS infrastructure deployment completed."
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "aws"'
+
+    - if: '$DEPLOY_CLOUD == "aws" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
+
+    - when: never
 
 
 # ============================================================
-# 7. GCP TERRAFORM PLAN
+# 08. GCP Terraform Plan
 # ============================================================
 
 terraform_plan_gcp:
+
+  extends: .terraform-common
+
   stage: plan
-  tags:
-    - nexcart-runner
 
   resource_group: nexcart-gcp-dev
 
+  timeout: 20m
+
+  needs:
+    - job: terraform_validate
+      artifacts: false
+
   script:
-    - "echo 'Terraform Plan - GCP'"
-    - "cd terraform/gcp/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan"
+
+    - echo "Terraform Plan - GCP"
+
+    - cd terraform/gcp/nexcart-infra
+
+    - terraform version
+
+    - rm -f tfplan
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    - terraform validate
+
+    - terraform plan -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=tfplan
 
   artifacts:
-    name: "terraform-plan-gcp-dev"
+
+    name: "terraform-plan-gcp-dev-$CI_PIPELINE_ID"
+
     paths:
       - terraform/gcp/nexcart-infra/tfplan
+
     expire_in: 1 day
     access: maintainer
+    when: on_success
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "gcp"'
+
+    - if: '$DEPLOY_CLOUD == "gcp" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
+
+    - when: never
 
 
 # ============================================================
-# 8. GCP TERRAFORM APPLY
+# 09. GCP Terraform Apply
 # ============================================================
 
 terraform_apply_gcp:
+
+  extends: .terraform-common
+
   stage: infrastructure
-  tags:
-    - nexcart-runner
+
+  resource_group: nexcart-gcp-dev
+
+  timeout: 45m
 
   needs:
     - job: terraform_plan_gcp
       artifacts: true
 
-  resource_group: nexcart-gcp-dev
-
   script:
-    - "echo 'Terraform Apply - GCP'"
-    - "cd terraform/gcp/nexcart-infra"
-    - "terraform version"
-    - "terraform init -input=false"
-    - "terraform apply -input=false -lock-timeout=5m -auto-approve tfplan"
+
+    - echo "Terraform Apply - GCP"
+
+    - cd terraform/gcp/nexcart-infra
+
+    - test -s tfplan
+
+    - terraform version
+
+    - terraform init -input=false
+
+    - test "$(terraform workspace show)" = "default"
+
+    - terraform apply -input=false -lock-timeout=5m tfplan
+
+    - echo "GCP infrastructure deployment completed."
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "gcp"'
+
+    - if: '$DEPLOY_CLOUD == "gcp" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
+
+    - when: never
+
+
+# ============================================================
+# End of Terraform CI/CD Pipeline
+# ============================================================

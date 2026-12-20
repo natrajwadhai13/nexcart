@@ -1,10 +1,12 @@
 # ============================================================
 # NexCart - Azure Terraform Infrastructure Destroy
+# Infrastructure Child Pipeline
 # ============================================================
 
-# ------------------------------------------------------------
+
+# ============================================================
 # 01. Common Azure Destroy Configuration
-# ------------------------------------------------------------
+# ============================================================
 
 .azure-destroy-common:
 
@@ -16,6 +18,8 @@
     TF_INPUT: "false"
     TF_DIR: "$CI_PROJECT_DIR/terraform/azure/nexcart-infra"
 
+  resource_group: nexcart-dev
+
   interruptible: false
 
   before_script:
@@ -24,7 +28,7 @@
     - export AZURE_CONFIG_DIR="$(mktemp -d)"
     - trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
 
-    # Verify Azure credentials
+    # Verify required Azure credentials
     - test -n "$ARM_CLIENT_ID"
     - test -n "$ARM_CLIENT_SECRET"
     - test -n "$ARM_TENANT_ID"
@@ -42,9 +46,9 @@
     - test -d "$TF_DIR"
 
 
-# ------------------------------------------------------------
+# ============================================================
 # 02. Terraform Destroy Plan
-# ------------------------------------------------------------
+# ============================================================
 
 terraform_destroy_plan_azure:
 
@@ -54,47 +58,71 @@ terraform_destroy_plan_azure:
 
   timeout: 20m
 
-  resource_group: nexcart-dev
+  needs:
+    - job: terraform_validate
+      artifacts: false
 
   script:
 
     - echo "Initializing Terraform..."
+
     - cd "$TF_DIR"
+
+    # Remove previous local destroy plan
+    - rm -f destroy.tfplan destroy-state.sha256
+
+    - terraform version
     - terraform init -input=false
 
+    # Verify Terraform workspace
     - echo "Verifying Terraform workspace..."
     - test "$(terraform workspace show)" = "default"
 
-    - echo "Validating Terraform configuration..."
+    # Validate Terraform configuration
     - terraform validate
 
-    - echo "Listing existing Terraform resources..."
+    # List existing Terraform resources
     - terraform state list
 
+    # Record current Terraform state fingerprint
+    - |
+      set -o pipefail
+      terraform state pull | sha256sum | awk '{print $1}' > destroy-state.sha256
+
+    # Generate Terraform destroy plan
     - echo "Generating Terraform destroy plan..."
+
     - terraform plan -destroy -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=destroy.tfplan
 
-    - echo "Review Terraform destroy plan..."
-    - terraform show -no-color destroy.tfplan
+    # Verify generated plan
+    - test -s destroy.tfplan
+
+    - echo "Review the Terraform destroy plan before approval."
 
   artifacts:
+
+    name: "terraform-destroy-plan-azure-dev-$CI_PIPELINE_ID"
+
     paths:
       - terraform/azure/nexcart-infra/destroy.tfplan
+      - terraform/azure/nexcart-infra/destroy-state.sha256
+
     expire_in: 1 hour
     access: maintainer
+    when: on_success
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "destroy" && $DESTROY_CONFIRM == "DESTROY" && $CI_COMMIT_REF_PROTECTED == "true"'
-      when: on_success
-      allow_failure: false
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
 
     - when: never
 
 
-# ------------------------------------------------------------
+# ============================================================
 # 03. Terraform Infrastructure Destroy
-# ------------------------------------------------------------
+# ============================================================
 
 terraform_destroy_azure:
 
@@ -104,8 +132,6 @@ terraform_destroy_azure:
 
   timeout: 45m
 
-  resource_group: nexcart-dev
-
   variables:
     CI_MODE: "true"
 
@@ -113,34 +139,80 @@ terraform_destroy_azure:
     - job: terraform_destroy_plan_azure
       artifacts: true
 
-  environment:
-    name: azure/dev
-    action: stop
-
   script:
 
-    - echo "Verifying infrastructure destroy confirmation..."
-    - test "$DESTROY_CONFIRM" = "DESTROY"
+    # Verify manual destroy confirmation
+    - |
+      if [ "${DESTROY_CONFIRM:-}" != "DESTROY" ]; then
+        echo "ERROR: Set DESTROY_CONFIRM=DESTROY before execution."
+        exit 1
+      fi
 
+    # Verify saved Terraform destroy plan
     - echo "Verifying saved Terraform destroy plan..."
-    - test -s "$TF_DIR/destroy.tfplan"
 
+    - test -s "$TF_DIR/destroy.tfplan"
+    - test -s "$TF_DIR/destroy-state.sha256"
+
+    # Initialize Terraform and verify workspace
+    - cd "$TF_DIR"
+    - terraform init -input=false
+    - test "$(terraform workspace show)" = "default"
+
+    # Verify Terraform state has not changed
+    - |
+      set -o pipefail
+
+      EXPECTED_STATE=$(cat destroy-state.sha256)
+      CURRENT_STATE=$(terraform state pull | sha256sum | awk '{print $1}')
+
+      if [ "$EXPECTED_STATE" != "$CURRENT_STATE" ]; then
+        echo "ERROR: Terraform state has changed since destroy planning."
+        echo "Generate and review a new destroy plan."
+        exit 1
+      fi
+
+      echo "Terraform state verification completed."
+
+    # Verify cleanup script
     - echo "Verifying cleanup script..."
+
     - test -f "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
 
-    - echo "Validating cleanup script syntax..."
+    # Validate cleanup script syntax
     - bash -n "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
 
+    # Execute infrastructure cleanup
     - echo "Starting NexCart infrastructure cleanup..."
+
     - bash "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
+
+    # Verify Terraform state is empty
+    - cd "$TF_DIR"
+
+    - |
+      REMAINING_RESOURCES=$(terraform state list)
+
+      if [ -n "$REMAINING_RESOURCES" ]; then
+        echo "ERROR: Terraform resources still exist."
+        echo "$REMAINING_RESOURCES"
+        exit 1
+      fi
+
+    # Verify Azure resource group deletion
+    - test "$(az group exists --name "$AZURE_RESOURCE_GROUP")" = "false"
+
+    # Display remaining Azure resources
+    - az group list -o table
+    - az resource list -o table
 
     - echo "NexCart Azure infrastructure cleanup completed."
 
   rules:
 
-    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "destroy" && $DESTROY_CONFIRM == "DESTROY" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
-      allow_failure: false
+      allow_failure: true
 
     - when: never
 

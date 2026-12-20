@@ -1,5 +1,6 @@
 # ============================================================
-# Azure AKS Application Deployment with SSL/TLS
+# NexCart - Azure AKS Rolling Deployment with SSL/TLS
+# Application Child Pipeline
 # ============================================================
 
 aks-deploy:
@@ -14,7 +15,9 @@ aks-deploy:
 
   timeout: 90m
 
-  resource_group: nexcart-azure-dev
+  resource_group: nexcart-dev
+
+  interruptible: false
 
   script:
     - |
@@ -44,6 +47,7 @@ aks-deploy:
       : "${K8S_NAMESPACE:?K8S_NAMESPACE is required}"
       : "${HELM_CHART_PATH:?HELM_CHART_PATH is required}"
       : "${HELM_RELEASE_NAME:?HELM_RELEASE_NAME is required}"
+      : "${ACR_NAME:?ACR_NAME is required}"
       : "${IMAGE_TAG:?IMAGE_TAG is required}"
       : "${ACME_EMAIL:?ACME_EMAIL is required}"
       : "${CERT_MANAGER_VERSION:?CERT_MANAGER_VERSION is required}"
@@ -67,6 +71,19 @@ aks-deploy:
 
       az account set \
         --subscription "$ARM_SUBSCRIPTION_ID"
+
+      test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
+
+      # Verify infrastructure and all published images before deployment
+      az aks show --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --output none
+      az acr show --resource-group "$AZURE_RESOURCE_GROUP" --name "$ACR_NAME" --output none
+
+      IMAGES=(api-gateway frontend notification-service order-service payment-service product-service user-service)
+
+      for image in "${IMAGES[@]}"; do
+        echo "Verifying ACR image: nexcart/$image:$IMAGE_TAG"
+        az acr repository show --name "$ACR_NAME" --image "nexcart/$image:$IMAGE_TAG" --output none
+      done
 
       # ------------------------------------------------------
       # 03. Enable Gateway API and Application Routing
@@ -93,6 +110,7 @@ aks-deploy:
         --overwrite-existing
 
       kubectl get nodes
+      kubectl wait --for=condition=Ready nodes --all --timeout=300s
 
       # ------------------------------------------------------
       # 05. Verify Gateway API
@@ -168,6 +186,8 @@ aks-deploy:
 
       echo "Configuring Kubernetes database secrets..."
 
+      test -f ci/create-k8s-secrets.sh
+      bash -n ci/create-k8s-secrets.sh
       bash ci/create-k8s-secrets.sh
 
       # ------------------------------------------------------
@@ -232,10 +252,12 @@ aks-deploy:
         echo "Existing TLS certificate is ready."
 
         deploy_application true true
+        TLS_ALREADY_ENABLED=true
       else
         echo "Deploying application with HTTP initially."
 
         deploy_application false false
+        TLS_ALREADY_ENABLED=false
       fi
 
       # ------------------------------------------------------
@@ -482,7 +504,9 @@ aks-deploy:
 
       echo "Enabling HTTPS and HTTP-to-HTTPS redirect..."
 
-      deploy_application true true
+      if [ "$TLS_ALREADY_ENABLED" != "true" ]; then
+        deploy_application true true
+      fi
 
       kubectl wait \
         --for=condition=Programmed \
@@ -595,10 +619,12 @@ aks-deploy:
       echo "=================================================="
 
   rules:
-   # - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
-  #  - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "application")'
-    - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "application") && $DEPLOY_STRATEGY == "rolling"'
-      when: on_success
-   #   when: manual
+    - if: '$DEPLOY_CLOUD == "azure" && $CI_COMMIT_REF_PROTECTED == "true" && $DEPLOY_STRATEGY == "rolling"'
+      when: manual
+      allow_failure: true
+
     - when: never
-      allow_failure: false
+
+# ============================================================
+# End of AKS Rolling Deployment Pipeline
+# ============================================================

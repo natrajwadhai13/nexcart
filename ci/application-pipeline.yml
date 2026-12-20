@@ -2,6 +2,18 @@
 # NexCart - Application Child Pipeline
 # ============================================================
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "parent_pipeline"'
+      when: always
+
+    - when: never
+
+
+# ============================================================
+# Application Pipeline Stages
+# ============================================================
+
 stages:
   - acr-publish
   - deploy
@@ -9,10 +21,32 @@ stages:
   - traffic-switch
   - rollback
 
+
+# ============================================================
+# Application Pipeline Includes
+# ============================================================
+
 include:
-  - local: 'ci/variables.yml'
-  - local: 'ci/acr-push.yml'
-  - local: 'ci/aks-deploy.yml'
+
+  # Global Variables
+  - local: "ci/variables.yml"
+
+  # Azure Container Registry Publishing
+  - local: "ci/acr-push.yml"
+
+  # AKS Rolling Deployment with SSL/TLS
+  - local: "ci/aks-deploy.yml"
+
+  # Helm Application Rollback
   - local: "ci/helm-rollback.yml"
+
+  # Blue-Green Deployment
   - local: "ci/blue-green-deploy.yml"
+
+  # Canary Deployment
   - local: "ci/canary-deploy.yml"
+
+
+# ============================================================
+# End of Application Child Pipeline
+# ============================================================

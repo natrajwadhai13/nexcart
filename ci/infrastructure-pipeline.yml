@@ -2,6 +2,18 @@
 # NexCart - Infrastructure Child Pipeline
 # ============================================================
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "parent_pipeline"'
+      when: always
+
+    - when: never
+
+
+# ============================================================
+# Infrastructure Pipeline Stages
+# ============================================================
+
 stages:
   - validate
   - bootstrap
@@ -11,6 +23,10 @@ stages:
   - destroy-plan
   - destroy
 
+
+# ============================================================
+# Infrastructure Pipeline Includes
+# ============================================================
 
 include:
 
@@ -25,3 +41,8 @@ include:
 
   # Terraform Infrastructure Destroy
   - local: "ci/terraform-destroy.yml"
+
+
+# ============================================================
+# End of Infrastructure Child Pipeline
+# ============================================================
