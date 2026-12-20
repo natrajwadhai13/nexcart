@@ -9,9 +9,10 @@ observability-deploy:
   tags:
     - nexcart-runner
 
-  needs:
-    - job: aks-deploy
-      artifacts: false
+ # needs:
+  needs: []
+  #  - job: aks-deploy
+  #    artifacts: false
 
   timeout: 60m
 
@@ -119,8 +120,15 @@ observability-deploy:
       echo "Custom Alerts : Configured"
       echo "=================================================="
 
-  rules:
+ # rules:
  #   - if: '$CI_COMMIT_BRANCH'
-    - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "monitoring"'
-      when: manual
-      allow_failure: true
+ #   - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "monitoring"'
+  #    when: manual
+   #   allow_failure: true
+
+  rules:
+  - if: '$DEPLOY_CLOUD == "azure"'
+    when: manual
+    allow_failure: true
+
+  - when: never
