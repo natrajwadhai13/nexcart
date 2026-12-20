@@ -97,11 +97,13 @@ The exact routing layer may evolve during implementation, but the logical archit
 ### 4.1 Frontend
 
 Technology:
+
 - React
 - Vite
 - JavaScript
 
 Responsibilities:
+
 - Product display
 - Search
 - Cart UI
@@ -110,6 +112,7 @@ Responsibilities:
 - Communication with backend APIs
 
 Local development:
+
 ```text
 http://localhost:5173/
 ```
@@ -119,10 +122,12 @@ http://localhost:5173/
 ### 4.2 API Gateway
 
 Technology:
+
 - Node.js
 - Express
 
 Responsibilities:
+
 - Central API entry point
 - Request routing
 - Basic API aggregation
@@ -133,17 +138,20 @@ Responsibilities:
 ### 4.3 User Service
 
 Technology:
+
 - Java 21
 - Spring Boot
 - Spring Data JPA
 - PostgreSQL
 
 Port:
+
 ```text
 8081
 ```
 
 Responsibilities:
+
 - Create user
 - Read user
 - Update user
@@ -151,11 +159,13 @@ Responsibilities:
 - User persistence
 
 API:
+
 ```text
 /api/users
 ```
 
 Health:
+
 ```text
 /actuator/health
 ```
@@ -165,27 +175,32 @@ Health:
 ### 4.4 Product Service
 
 Technology:
+
 - Node.js
 - Express
 - MySQL
 
 Port:
+
 ```text
 8082
 ```
 
 Responsibilities:
+
 - Product catalog
 - Product creation
 - Product retrieval
 - Stock information
 
 API:
+
 ```text
 /api/products
 ```
 
 Health:
+
 ```text
 /health
 ```
@@ -195,22 +210,26 @@ Health:
 ### 4.5 Order Service
 
 Technology:
+
 - Java 21
 - Spring Boot
 - PostgreSQL
 
 Port:
+
 ```text
 8083
 ```
 
 Responsibilities:
+
 - Create order
 - Retrieve order
 - Order status
 - User/product relationship
 
 API:
+
 ```text
 /api/orders
 ```
@@ -220,16 +239,19 @@ API:
 ### 4.6 Payment Service
 
 Technology:
+
 - Python
 - FastAPI
 - MongoDB
 
 Responsibilities:
+
 - Payment request
 - Payment transaction
 - Payment status
 
 Example request uses:
+
 ```json
 {
   "order_id": 1,
@@ -243,16 +265,19 @@ Example request uses:
 ### 4.7 Notification Service
 
 Technology:
+
 - Python
 - FastAPI
 - Redis
 
 Responsibilities:
+
 - Queue notification
 - Email/SMS notification simulation
 - Notification status
 
 Example:
+
 ```json
 {
   "user_id": 1,
@@ -267,15 +292,15 @@ Example:
 
 NexCart intentionally uses multiple programming languages.
 
-| Component | Technology |
-|---|---|
-| Frontend | React / JavaScript |
-| API Gateway | Node.js / Express |
-| User Service | Java / Spring Boot |
-| Product Service | Node.js / Express |
-| Order Service | Java / Spring Boot |
-| Payment Service | Python / FastAPI |
-| Notification Service | Python / FastAPI |
+| Component            | Technology         |
+| -------------------- | ------------------ |
+| Frontend             | React / JavaScript |
+| API Gateway          | Node.js / Express  |
+| User Service         | Java / Spring Boot |
+| Product Service      | Node.js / Express  |
+| Order Service        | Java / Spring Boot |
+| Payment Service      | Python / FastAPI   |
+| Notification Service | Python / FastAPI   |
 
 This demonstrates the ability to build and operate heterogeneous production environments.
 
@@ -285,13 +310,13 @@ This demonstrates the ability to build and operate heterogeneous production envi
 
 NexCart uses multiple databases to demonstrate polyglot persistence.
 
-| Service | Database |
-|---|---|
-| User Service | PostgreSQL |
-| Product Service | MySQL |
-| Order Service | PostgreSQL |
-| Payment Service | MongoDB |
-| Notification Service | Redis |
+| Service              | Database   |
+| -------------------- | ---------- |
+| User Service         | PostgreSQL |
+| Product Service      | MySQL      |
+| Order Service        | PostgreSQL |
+| Payment Service      | MongoDB    |
+| Notification Service | Redis      |
 
 ### Local database containers
 
@@ -304,12 +329,12 @@ nexcart-redis
 
 ### Local ports
 
-| Database | Host Port |
-|---|---:|
-| PostgreSQL | 5432 |
-| MySQL | 3307 |
-| MongoDB | 27017 |
-| Redis | 6379 |
+| Database   | Host Port |
+| ---------- | --------: |
+| PostgreSQL |      5432 |
+| MySQL      |      3307 |
+| MongoDB    |     27017 |
+| Redis      |      6379 |
 
 MySQL uses host port `3307` so existing Windows MySQL services are not disturbed.
 
@@ -353,12 +378,15 @@ Planned operating systems:
 Possible role allocation:
 
 ### RHEL
+
 Enterprise Linux administration and application/server practice.
 
 ### Ubuntu
+
 DevOps tooling, Docker and Kubernetes practice.
 
 ### CentOS
+
 Legacy application-server practice, including JBoss/WildFly and troubleshooting.
 
 Roles can be adjusted according to available CPU and RAM.
@@ -395,23 +423,27 @@ The project will provide practice with:
 Enterprise server technologies will be included as dedicated lab/integration components.
 
 ### Nginx
+
 - Reverse proxy
 - Load balancing
 - TLS termination
 - Static content
 
 ### Apache HTTP Server
+
 - Enterprise web-server practice
 - Reverse proxy
 - TLS configuration
 
 ### Tomcat
+
 - Java application deployment
 - WAR deployment
 - Logs
 - JVM troubleshooting
 
 ### WildFly / JBoss
+
 - Enterprise Java application-server practice
 - Datasources
 - Deployment
@@ -794,29 +826,36 @@ Security will be integrated into the software lifecycle.
 Planned tools:
 
 ### SonarQube
+
 - Static analysis
 - Code quality
 - Bugs
 - Vulnerabilities
 
 ### OWASP Dependency-Check
+
 - Dependency vulnerability scanning
 
 ### Gitleaks
+
 - Secret detection
 
 ### Trivy
+
 - Container image scanning
 - Filesystem scanning
 - Kubernetes/IaC scanning where appropriate
 
 ### OWASP ZAP
+
 - Dynamic application security testing
 
 ### Fortify
+
 Optional enterprise SAST practice.
 
 ### Nexus Repository
+
 Artifact repository practice.
 
 Important distinction:
@@ -862,14 +901,17 @@ Traces
 ```
 
 ### Metrics
+
 - Prometheus
 - Grafana
 
 ### Logs
+
 - Loki
 - Grafana
 
 ### Traces
+
 - OpenTelemetry
 - Tempo
 
@@ -1041,12 +1083,14 @@ The project should not depend on searching old chat messages to recover commands
 ## 30. Complete Project Roadmap
 
 ### Phase 0 – Project Design
+
 - Architecture
 - Technology selection
 - Repository structure
 - Documentation strategy
 
 ### Phase 1 – Application Development
+
 - Environment
 - User Service
 - Product Service
@@ -1058,6 +1102,7 @@ The project should not depend on searching old chat messages to recover commands
 - Application testing
 
 ### Phase 2 – Linux
+
 - VMware
 - RHEL
 - Ubuntu
@@ -1066,6 +1111,7 @@ The project should not depend on searching old chat messages to recover commands
 - Troubleshooting
 
 ### Phase 3 – Git + GitLab
+
 - Git workflow
 - Branching
 - Merge Requests
@@ -1073,6 +1119,7 @@ The project should not depend on searching old chat messages to recover commands
 - GitLab repository
 
 ### Phase 4 – Docker
+
 - Dockerfiles
 - Images
 - Containers
@@ -1080,6 +1127,7 @@ The project should not depend on searching old chat messages to recover commands
 - Registry
 
 ### Phase 5 – Databases
+
 - PostgreSQL
 - MySQL
 - MongoDB
@@ -1089,6 +1137,7 @@ The project should not depend on searching old chat messages to recover commands
 - Troubleshooting
 
 ### Phase 6 – Kubernetes
+
 - Pods
 - Deployments
 - Services
@@ -1101,6 +1150,7 @@ The project should not depend on searching old chat messages to recover commands
 - Storage
 
 ### Phase 7 – Helm
+
 - Chart
 - Values
 - Templates
@@ -1108,6 +1158,7 @@ The project should not depend on searching old chat messages to recover commands
 - Releases
 
 ### Phase 8 – Security
+
 - SonarQube
 - Dependency-Check
 - Gitleaks
@@ -1118,6 +1169,7 @@ The project should not depend on searching old chat messages to recover commands
 - Security gates
 
 ### Phase 9 – Observability
+
 - Prometheus
 - Grafana
 - Loki
@@ -1129,6 +1181,7 @@ The project should not depend on searching old chat messages to recover commands
 - BigPanda
 
 ### Phase 10 – Terraform
+
 - Terraform structure
 - Variables
 - Outputs
@@ -1137,6 +1190,7 @@ The project should not depend on searching old chat messages to recover commands
 - Azure infrastructure
 
 ### Phase 11 – Azure AKS
+
 - Azure networking
 - AKS
 - ACR
@@ -1146,6 +1200,7 @@ The project should not depend on searching old chat messages to recover commands
 - Cost management
 
 ### Phase 12 – Key Vault + Identity
+
 - Service Principal
 - Managed Identity
 - Workload Identity
@@ -1154,6 +1209,7 @@ The project should not depend on searching old chat messages to recover commands
 - CSI Driver
 
 ### Phase 13 – GitLab CI/CD
+
 - Pipeline
 - Build
 - Test
@@ -1163,6 +1219,7 @@ The project should not depend on searching old chat messages to recover commands
 - GitOps update
 
 ### Phase 14 – ArgoCD
+
 - GitOps repository
 - Applications
 - Sync
@@ -1170,6 +1227,7 @@ The project should not depend on searching old chat messages to recover commands
 - Rollback
 
 ### Phase 15 – Production Troubleshooting
+
 - Linux
 - Docker
 - Kubernetes
@@ -1181,6 +1239,7 @@ The project should not depend on searching old chat messages to recover commands
 - GitOps
 
 ### Phase 16 – Jenkins
+
 - Jenkins installation
 - Pipelines
 - Agents
@@ -1190,6 +1249,7 @@ The project should not depend on searching old chat messages to recover commands
 - AWS deployment flow
 
 ### Phase 17 – AWS
+
 - AWS networking
 - ECR
 - EKS
@@ -1206,20 +1266,20 @@ The project should not depend on searching old chat messages to recover commands
 
 The same NexCart application will later be deployed to AWS.
 
-| Capability | Azure | AWS |
-|---|---|---|
-| Kubernetes | AKS | EKS |
-| Container Registry | ACR | ECR |
-| Secrets | Key Vault | Secrets Manager |
-| Identity | Managed Identity / Workload Identity | IAM |
-| Monitoring | Azure Monitor | CloudWatch |
-| Logs | Log Analytics | CloudWatch Logs |
-| Network | VNet | VPC |
-| Load Balancing | Application Gateway | ALB |
-| IaC | Terraform | Terraform |
-| GitOps | ArgoCD | ArgoCD |
-| CI/CD | GitLab CI/CD | Jenkins |
-| SCM | GitLab | GitLab |
+| Capability         | Azure                                | AWS             |
+| ------------------ | ------------------------------------ | --------------- |
+| Kubernetes         | AKS                                  | EKS             |
+| Container Registry | ACR                                  | ECR             |
+| Secrets            | Key Vault                            | Secrets Manager |
+| Identity           | Managed Identity / Workload Identity | IAM             |
+| Monitoring         | Azure Monitor                        | CloudWatch      |
+| Logs               | Log Analytics                        | CloudWatch Logs |
+| Network            | VNet                                 | VPC             |
+| Load Balancing     | Application Gateway                  | ALB             |
+| IaC                | Terraform                            | Terraform       |
+| GitOps             | ArgoCD                               | ArgoCD          |
+| CI/CD              | GitLab CI/CD                         | Jenkins         |
+| SCM                | GitLab                               | GitLab          |
 
 The application code should remain largely the same; infrastructure and cloud integrations change.
 
@@ -1263,12 +1323,15 @@ This demonstrates both GitLab CI/CD and Jenkins in the same overall project.
 ## 33. Development Principles
 
 ### Principle 1 – Build incrementally
+
 Each phase must be verified before moving to the next.
 
 ### Principle 2 – Reuse the same application
+
 Do not create separate demo projects for every tool.
 
 ### Principle 3 – Document real errors
+
 Real failures are part of the learning material.
 
 ### Principle 4 – Separate responsibilities
@@ -1285,9 +1348,11 @@ Jenkins   -> Later CI/CD practice
 ```
 
 ### Principle 5 – Prefer local practice
+
 Use VMware/Docker for most exercises and cloud only when required.
 
 ### Principle 6 – Avoid hard-coded secrets
+
 Use appropriate secret-management mechanisms.
 
 ---
@@ -1387,8 +1452,6 @@ Cloud
 
 The final project should be explainable both as a working application and as a complete DevOps engineering case study.
 
-
-
 =============================================
 
 Result
@@ -1426,12 +1489,12 @@ GET /api/orders
 
 | Service              | Technology         | Database   | Status |
 | -------------------- | ------------------ | ---------- | ------ |
-| User Service         | Java + Spring Boot | PostgreSQL | ✅      |
-| Product Service      | Node.js + Express  | MySQL      | ✅      |
-| Order Service        | Java + Spring Boot | PostgreSQL | ✅      |
-| Payment Service      | Python + FastAPI   | MongoDB    | ✅      |
-| Notification Service | Python + FastAPI   | Redis      | ✅      |
-| Frontend             | React/Vite         | —          | ✅      |
+| User Service         | Java + Spring Boot | PostgreSQL | ✅     |
+| Product Service      | Node.js + Express  | MySQL      | ✅     |
+| Order Service        | Java + Spring Boot | PostgreSQL | ✅     |
+| Payment Service      | Python + FastAPI   | MongoDB    | ✅     |
+| Notification Service | Python + FastAPI   | Redis      | ✅     |
+| Frontend             | React/Vite         | —          | ✅     |
 
 🎯 **अब सभी 5 backend services का database integration पूरा हो गया है।**
 
@@ -1452,3 +1515,5 @@ Databases
 ```
 
 =====
+
+=========
