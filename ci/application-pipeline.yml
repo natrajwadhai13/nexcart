@@ -1,0 +1,18 @@
+# ============================================================
+# NexCart - Application Child Pipeline
+# ============================================================
+
+stages:
+  - acr-publish
+  - deploy
+  - deployment-verify
+  - traffic-switch
+  - rollback
+
+include:
+  - local: 'ci/variables.yml'
+  - local: 'ci/acr-push.yml'
+  - local: 'ci/aks-deploy.yml'
+  - local: "ci/helm-rollback.yml"
+  - local: "ci/blue-green-deploy.yml"
+  - local: "ci/canary-deploy.yml"

@@ -8,17 +8,20 @@ stages:
   - build
   - security
   - publish
-  - bootstrap
-  - plan
-  - infrastructure
-  - acr-publish
-  - deploy
-  - deployment-verify
-  - traffic-switch
-  - monitoring
-  - rollback
-  - destroy-plan
-  - destroy
+  - downstream
+  
+  
+ # - bootstrap
+ # - plan
+ # - infrastructure
+#  - acr-publish
+ # - deploy
+#  - deployment-verify
+ # - traffic-switch
+ # - monitoring
+#  - rollback
+#  - destroy-plan
+#  - destroy
 
 
 # ============================================================
@@ -42,14 +45,58 @@ include:
   - local: 'ci/quality.yml'
   - local: 'ci/security.yml'
   - local: 'ci/nexus-push.yml'
-  - local: 'ci/terraform.yml'
-  - local: 'ci/acr-push.yml'
-  - local: 'ci/aks-deploy.yml'
-  - local: 'ci/observability.yml'
-  - local: "ci/helm-rollback.yml"
-  - local: "ci/blue-green-deploy.yml"
-  - local: "ci/canary-deploy.yml"
-  - local: "ci/terraform-destroy.yml"
+#  - local: 'ci/terraform.yml'
+#  - local: 'ci/acr-push.yml'
+#  - local: 'ci/aks-deploy.yml'
+#  - local: 'ci/observability.yml'
+#  - local: "ci/helm-rollback.yml"
+#  - local: "ci/blue-green-deploy.yml"
+#  - local: "ci/canary-deploy.yml"
+#  - local: "ci/terraform-destroy.yml"
+
+  
+
+
+# ============================================================
+# Downstream Pipelines
+# ============================================================
+
+infrastructure-pipeline:
+
+  stage: downstream
+
+  trigger:
+    include:
+      - local: ".gitlab/ci/infrastructure-pipeline.yml"
+
+    strategy: mirror
+
+  rules:
+    - if: '$DEPLOY_CLOUD == "azure"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
+
+
+application-pipeline:
+
+  stage: downstream
+
+  trigger:
+    include:
+      - local: ".gitlab/ci/application-pipeline.yml"
+
+    strategy: mirror
+
+  rules:
+    - if: '$DEPLOY_CLOUD == "azure"'
+      when: manual
+      allow_failure: true
+
+    - when: never
+
 
 # ============================================================
 # Runner Verification

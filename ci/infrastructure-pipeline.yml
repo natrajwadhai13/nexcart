@@ -1,0 +1,18 @@
+# ============================================================
+# NexCart - Infrastructure Child Pipeline
+# ============================================================
+
+stages:
+  - bootstrap
+  - plan
+  - infrastructure
+  - monitoring
+  - destroy-plan
+  - destroy
+
+include:
+  - local: 'ci/variables.yml'
+#  - local: 'ci/terraform-bootstrap.yml'
+  - local: 'ci/terraform.yml'
+  - local: 'ci/observability.yml'
+  - local: 'ci/terraform-destroy.yml'
