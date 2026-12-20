@@ -74,7 +74,7 @@ function App() {
 
         <section id="shop" className="shop section container">
           <div className="section-heading">
-            <div><div className="eyebrow">CURATED FOR YOU</div><h2>Featured products V2</h2></div>
+            <div><div className="eyebrow">CURATED FOR YOU</div><h2>Featured products </h2></div>
             <div className="search-wrap"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." /></div>
           </div>
 
