@@ -39,7 +39,8 @@ gateway:
   hostname: nexcart-dev-natraj.centralindia.cloudapp.azure.com
 
   tls:
-    enabled: false
+    enabled: true
     secretName: nexcart-tls
+    redirectEnabled: true
 
-releaseNote: "azure-aks-gateway-deployment-v1"
+releaseNote: "azure-aks-gateway-ssl-deployment-v2"

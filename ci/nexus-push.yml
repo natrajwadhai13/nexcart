@@ -1,20 +1,33 @@
-
 # ============================================================
 # Nexus Docker Image Publishing
 # ============================================================
 
 nexus-push:
-  stage: publish
 
-  allow_failure: true
+  stage: publish
 
   tags:
     - nexcart-runner
 
-  script:
-    - echo "$NEXUS_PASSWORD" | docker login "$NEXUS_REGISTRY" -u "$NEXUS_USERNAME" --password-stdin
+  allow_failure: true
 
+  script:
     - |
+      set -eu
+
+      : "${NEXUS_REGISTRY:?NEXUS_REGISTRY is required}"
+      : "${NEXUS_USERNAME:?NEXUS_USERNAME is required}"
+      : "${NEXUS_PASSWORD:?NEXUS_PASSWORD is required}"
+
+      export DOCKER_CONFIG=$(mktemp -d)
+
+      trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+      printf '%s' "$NEXUS_PASSWORD" |
+        docker login "$NEXUS_REGISTRY" \
+          --username "$NEXUS_USERNAME" \
+          --password-stdin
+
       for image in \
         api-gateway \
         frontend \
@@ -24,6 +37,7 @@ nexus-push:
         product-service \
         user-service
       do
+
         echo "Publishing $image:$IMAGE_TAG to Nexus..."
 
         docker tag \
@@ -32,6 +46,11 @@ nexus-push:
 
         docker push \
           "$NEXUS_REGISTRY/nexcart/$image:$IMAGE_TAG"
+
       done
 
-    - docker logout "$NEXUS_REGISTRY"
+      docker logout "$NEXUS_REGISTRY"
+
+  rules:
+    - if: '$ENABLE_NEXUS == "true"'
+      when: on_success

@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init-config
+data:
+  init.sql: |
+    USE nexcart;
+
+    CREATE TABLE IF NOT EXISTS products (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        stock INT NOT NULL DEFAULT 0
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Laptop', 55000.00, 20
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Laptop'
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Smartphone', 25000.00, 50
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Smartphone'
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Headphones', 1999.00, 100
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Headphones'
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Keyboard', 1499.00, 75
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Keyboard'
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Mouse', 799.00, 100
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Mouse'
+    );
+
+    INSERT INTO products (name, price, stock)
+    SELECT 'Monitor', 12999.00, 30
+    WHERE NOT EXISTS (
+        SELECT 1 FROM products WHERE name = 'Monitor'
+    );

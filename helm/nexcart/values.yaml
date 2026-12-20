@@ -79,6 +79,7 @@ gateway:
   tls:
     enabled: false
     secretName: nexcart-tls
+    redirectEnabled: false
 
 releaseNote: "helm-upgrade-test-1"
 
@@ -138,3 +139,23 @@ resources:
     limits:
       cpu: "500m"
       memory: "512Mi"
+
+
+# ------------------------------------------------------------
+# Database Secrets
+# ------------------------------------------------------------
+
+secrets:
+  existingSecret: true
+
+  postgres:
+    username: ""
+    password: ""
+
+  mysql:
+    username: ""
+    password: ""
+
+  mongodb:
+    username: ""
+    password: ""
