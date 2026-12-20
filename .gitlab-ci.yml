@@ -13,7 +13,13 @@ stages:
   - infrastructure
   - acr-publish
   - deploy
+  - deployment-verify
+  - traffic-switch
   - monitoring
+  - rollback
+  - destroy-plan
+  - destroy
+
 
 # ============================================================
 # Default Runner Configuration
@@ -40,6 +46,11 @@ include:
   - local: 'ci/acr-push.yml'
   - local: 'ci/aks-deploy.yml'
   - local: 'ci/observability.yml'
+  - local: ".gitlab/ci/terraform-destroy.yml"
+  - local: ".gitlab/ci/helm-rollback.yml"
+  - local: ".gitlab/ci/blue-green-deploy.yml"
+  - local: ".gitlab/ci/canary-deploy.yml"
+  - local: ".gitlab/ci/terraform-destroy.yml"
 
 # ============================================================
 # Runner Verification

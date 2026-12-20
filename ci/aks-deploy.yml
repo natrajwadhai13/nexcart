@@ -595,6 +595,10 @@ aks-deploy:
       echo "=================================================="
 
   rules:
-    - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
-      when: manual
+   # - if: '$CI_COMMIT_BRANCH && $DEPLOY_CLOUD == "azure"'
+  #  - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "application")'
+    - if: '$DEPLOY_CLOUD == "azure" && ($DEPLOY_MODE == "full" || $DEPLOY_MODE == "application") && $DEPLOY_STRATEGY == "rolling"'
+      when: on_success
+   #   when: manual
+    - when: never
       allow_failure: false

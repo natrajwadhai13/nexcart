@@ -1,0 +1,150 @@
+# ============================================================
+# NexCart - Azure Terraform Infrastructure Destroy
+# ============================================================
+
+# ------------------------------------------------------------
+# 01. Common Azure Destroy Configuration
+# ------------------------------------------------------------
+
+.azure-destroy-common:
+
+  tags:
+    - nexcart-runner
+
+  variables:
+    TF_IN_AUTOMATION: "true"
+    TF_INPUT: "false"
+    TF_DIR: "$CI_PROJECT_DIR/terraform/azure/nexcart-infra"
+
+  interruptible: false
+
+  before_script:
+
+    # Configure temporary Azure authentication
+    - export AZURE_CONFIG_DIR="$(mktemp -d)"
+    - trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+    # Verify Azure credentials
+    - test -n "$ARM_CLIENT_ID"
+    - test -n "$ARM_CLIENT_SECRET"
+    - test -n "$ARM_TENANT_ID"
+    - test -n "$ARM_SUBSCRIPTION_ID"
+
+    # Azure Service Principal login
+    - az login --service-principal --username "$ARM_CLIENT_ID" --password "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID" --output none
+
+    # Select and verify Azure subscription
+    - az account set --subscription "$ARM_SUBSCRIPTION_ID"
+    - test "$(az account show --query id -o tsv)" = "$ARM_SUBSCRIPTION_ID"
+    - az account show -o table
+
+    # Verify Terraform directory
+    - test -d "$TF_DIR"
+
+
+# ------------------------------------------------------------
+# 02. Terraform Destroy Plan
+# ------------------------------------------------------------
+
+terraform_destroy_plan_azure:
+
+  extends: .azure-destroy-common
+
+  stage: destroy-plan
+
+  timeout: 20m
+
+  resource_group: nexcart-dev
+
+  script:
+
+    - echo "Initializing Terraform..."
+    - cd "$TF_DIR"
+    - terraform init -input=false
+
+    - echo "Verifying Terraform workspace..."
+    - test "$(terraform workspace show)" = "default"
+
+    - echo "Validating Terraform configuration..."
+    - terraform validate
+
+    - echo "Listing existing Terraform resources..."
+    - terraform state list
+
+    - echo "Generating Terraform destroy plan..."
+    - terraform plan -destroy -input=false -lock-timeout=5m -var-file=environments/dev.tfvars -out=destroy.tfplan
+
+    - echo "Review Terraform destroy plan..."
+    - terraform show -no-color destroy.tfplan
+
+  artifacts:
+    paths:
+      - terraform/azure/nexcart-infra/destroy.tfplan
+    expire_in: 1 hour
+    access: maintainer
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "destroy" && $DESTROY_CONFIRM == "DESTROY" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: on_success
+      allow_failure: false
+
+    - when: never
+
+
+# ------------------------------------------------------------
+# 03. Terraform Infrastructure Destroy
+# ------------------------------------------------------------
+
+terraform_destroy_azure:
+
+  extends: .azure-destroy-common
+
+  stage: destroy
+
+  timeout: 45m
+
+  resource_group: nexcart-dev
+
+  variables:
+    CI_MODE: "true"
+
+  needs:
+    - job: terraform_destroy_plan_azure
+      artifacts: true
+
+  environment:
+    name: azure/dev
+    action: stop
+
+  script:
+
+    - echo "Verifying infrastructure destroy confirmation..."
+    - test "$DESTROY_CONFIRM" = "DESTROY"
+
+    - echo "Verifying saved Terraform destroy plan..."
+    - test -s "$TF_DIR/destroy.tfplan"
+
+    - echo "Verifying cleanup script..."
+    - test -f "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
+
+    - echo "Validating cleanup script syntax..."
+    - bash -n "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
+
+    - echo "Starting NexCart infrastructure cleanup..."
+    - bash "$CI_PROJECT_DIR/Scripts/terraform_cleanup.sh"
+
+    - echo "NexCart Azure infrastructure cleanup completed."
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "destroy" && $DESTROY_CONFIRM == "DESTROY" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+
+    - when: never
+
+
+# ============================================================
+# End of Terraform Destroy Pipeline
+# ============================================================

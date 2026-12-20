@@ -1,95 +1,222 @@
+# ============================================================
+# NexCart - Global GitLab CI/CD Variables
+# ============================================================
+
 variables:
 
-  # --------------------------------------------------
-  # Cloud Deployment
-  # --------------------------------------------------
-  DEPLOY_CLOUD: "azure"
+  # ----------------------------------------------------------
+  # 01. Cloud Deployment
+  # ----------------------------------------------------------
 
-  # --------------------------------------------------
-  # Docker Images
-  # --------------------------------------------------
+  DEPLOY_CLOUD:
+    value: "azure"
+    options:
+      - "azure"
+      - "aws"
+      - "gcp"
+    description: "Select cloud platform"
+
+  # ----------------------------------------------------------
+  # 02. Deployment Mode
+  # ----------------------------------------------------------
+
+  DEPLOY_MODE:
+    value: "application"
+    options:
+      - "full"
+      - "infrastructure"
+      - "application"
+      - "monitoring"
+      - "rollback"
+      - "traffic-rollback"
+      - "promote"
+      - "destroy"
+    description: "Select deployment operation"
+
+  # ----------------------------------------------------------
+  # 03. Deployment Strategy
+  # ----------------------------------------------------------
+
+  DEPLOY_STRATEGY:
+    value: "rolling"
+    options:
+      - "rolling"
+      - "blue-green"
+      - "canary"
+    description: "Select application deployment strategy"
+
+  # ----------------------------------------------------------
+  # 04. Docker Images
+  # ----------------------------------------------------------
+
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
 
-  # --------------------------------------------------
-  # Azure Infrastructure
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 05. Azure Infrastructure
+  # ----------------------------------------------------------
+
   AZURE_RESOURCE_GROUP: "rg-nexcart-dev"
   AKS_NAME: "nexcart-dev-aks"
   ACR_NAME: "nexcartdevacr"
 
-  # --------------------------------------------------
-  # Kubernetes and Helm
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 06. Kubernetes and Helm
+  # ----------------------------------------------------------
+
   K8S_NAMESPACE: "nexcart-dev"
   HELM_CHART_PATH: "helm/nexcart"
   HELM_RELEASE_NAME: "nexcart"
 
-  # --------------------------------------------------
-  # Code Quality - SonarQube
-  # --------------------------------------------------
+  APPLICATION_URL: "https://nexcart-dev-natraj.centralindia.cloudapp.azure.com"
+
+  # ----------------------------------------------------------
+  # 07. Helm Rollback
+  # ----------------------------------------------------------
+
+  ROLLBACK_REVISION:
+    value: ""
+    description: "Enter Helm revision for rollback"
+
+  # ----------------------------------------------------------
+  # 08. Blue-Green Deployment
+  # ----------------------------------------------------------
+
+  ENABLE_BLUE_GREEN: "false"
+
+  # ----------------------------------------------------------
+  # 09. Canary Deployment
+  # ----------------------------------------------------------
+
+  ENABLE_CANARY: "false"
+
+  CANARY_TARGET:
+    value: "frontend-green"
+    options:
+      - "frontend-blue"
+      - "frontend-green"
+    description: "Select Canary target environment"
+
+  CANARY_WEIGHT:
+    value: "10"
+    options:
+      - "10"
+      - "25"
+      - "50"
+      - "100"
+    description: "Select Canary traffic percentage"
+
+  # ----------------------------------------------------------
+  # 10. Blue-Green and Canary Traffic Rollback
+  # ----------------------------------------------------------
+
+  ROLLBACK_TARGET:
+    value: "frontend-blue"
+    options:
+      - "frontend-blue"
+      - "frontend-green"
+    description: "Select stable frontend for traffic rollback"
+
+  # ----------------------------------------------------------
+  # 11. Terraform Infrastructure Destroy
+  # ----------------------------------------------------------
+
+  DESTROY_CONFIRM:
+    value: ""
+    description: "Enter DESTROY to confirm infrastructure deletion"
+
+  # ----------------------------------------------------------
+  # 12. Code Quality - SonarQube
+  # ----------------------------------------------------------
+
   ENABLE_SONARQUBE: "false"
   SONAR_SCANNER_IMAGE: "sonarsource/sonar-scanner-cli:latest"
   SONAR_HOST_URL: "http://sonarqube.example.com:9000"
 
-  # --------------------------------------------------
-  # Security Scanning
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 13. Security Scanning
+  # ----------------------------------------------------------
+
   ENABLE_SECURITY_SCAN: "false"
   ENABLE_DEPENDENCY_CHECK: "false"
   ENABLE_ZAP: "false"
 
-  # --------------------------------------------------
-  # Nexus Registry
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 14. Nexus Registry
+  # ----------------------------------------------------------
+
   ENABLE_NEXUS: "false"
   NEXUS_REGISTRY: "nexus.example.com:8082"
   NEXUS_USERNAME: "admin"
 
-  # --------------------------------------------------
-  # PostgreSQL, MySQL, MongoDB Database
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 15. Database Configuration
+  # ----------------------------------------------------------
+
   POSTGRES_USERNAME: "nexcart"
   MYSQL_USERNAME: "nexcart"
   MONGODB_USERNAME: "nexcart"
 
-  # --------------------------------------------------
-  # SSL/TLS - Certificate Manager
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 16. SSL/TLS - Certificate Manager
+  # ----------------------------------------------------------
+
   ACME_EMAIL: "natrajwadhai13@gmail.com"
-  CERT_MANAGER_VERSION: "<tested-version>"
+  CERT_MANAGER_VERSION: "v1.19.2"
 
-  # --------------------------------------------------
-  # Monitoring and Observability
-  # --------------------------------------------------
+  # ----------------------------------------------------------
+  # 17. Monitoring and Observability
+  # ----------------------------------------------------------
+
   GRAFANA_ADMIN_USER: "admin"
-  MONITORING_CHART_VERSION: "<tested-version>"
+  MONITORING_CHART_VERSION: "94.5.0"
 
-  # ==================================================
-  # GitLab CI/CD Settings - Sensitive Variables
-  # ==================================================
-  # Configure these variables in:
+  # ==========================================================
+  # 18. GitLab CI/CD Settings - Sensitive Variables
+  # ==========================================================
+  #
+  # Configure actual credentials in:
   # GitLab > Settings > CI/CD > Variables
   #
-  # Keep actual credentials outside source control.
-  # Dummy passwords may be uncommented for isolated
-  # local practice environments only.
+  # Never commit actual passwords, tokens or client secrets.
+  # Configure masking and protection wherever supported.
+  #
+  # ==========================================================
 
+  # ----------------------------------------------------------
   # Azure Service Principal
+  # ----------------------------------------------------------
+
   # ARM_CLIENT_ID: "<application-id>"
   # ARM_CLIENT_SECRET: "<client-secret>"
   # ARM_SUBSCRIPTION_ID: "<subscription-id>"
   # ARM_TENANT_ID: "<tenant-id>"
 
+  # ----------------------------------------------------------
   # Database Passwords
-  # POSTGRES_PASSWORD: "xyz@123"
-  # MYSQL_PASSWORD: "xyz@123"
-  # MONGODB_PASSWORD: "xyz@123"
+  # ----------------------------------------------------------
 
+  # POSTGRES_PASSWORD: "<postgres-password>"
+  # MYSQL_PASSWORD: "<mysql-password>"
+  # MONGODB_PASSWORD: "<mongodb-password>"
+
+  # ----------------------------------------------------------
   # Nexus Credentials
-  # NEXUS_PASSWORD: "xyz@123"
+  # ----------------------------------------------------------
 
+  # NEXUS_PASSWORD: "<nexus-password>"
+
+  # ----------------------------------------------------------
   # SonarQube Authentication
+  # ----------------------------------------------------------
+
   # SONAR_TOKEN: "<sonarqube-token>"
 
+  # ----------------------------------------------------------
   # Grafana Credentials
-  # GRAFANA_ADMIN_PASSWORD: "xyz@123"
+  # ----------------------------------------------------------
+
+  # GRAFANA_ADMIN_PASSWORD: "<grafana-password>"
+
+# ============================================================
+# End of Global GitLab CI/CD Variables
+# ============================================================

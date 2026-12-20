@@ -120,6 +120,7 @@ observability-deploy:
       echo "=================================================="
 
   rules:
-    - if: '$CI_COMMIT_BRANCH'
+ #   - if: '$CI_COMMIT_BRANCH'
+    - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "monitoring"'
       when: manual
       allow_failure: true

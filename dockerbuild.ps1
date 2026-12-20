@@ -39,7 +39,7 @@ docker run -d --name notification-service --network nexcart-network --env-file .
 
 
 | Service | URL |
-|---|---|
+| -- - | -- - |
 | Frontend | http://localhost |
 | API Gateway | http://localhost:8080 |
 | User | http://localhost:8081 |

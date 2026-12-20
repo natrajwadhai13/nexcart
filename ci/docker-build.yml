@@ -19,3 +19,11 @@ docker-build:
     - docker build -t nexcart/api-gateway:$IMAGE_TAG ./application/api-gateway
 
     - docker images | grep nexcart
+
+
+  docker-build:
+    stage: build
+
+    rules:
+      - if: '$DEPLOY_MODE == "full" || $DEPLOY_MODE == "application"'
+      - when: never

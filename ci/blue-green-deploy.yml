@@ -1,0 +1,304 @@
+# ============================================================
+# NexCart - Azure AKS Blue-Green Deployment
+# ============================================================
+
+.azure-blue-green-common:
+
+  tags:
+    - nexcart-runner
+
+  resource_group: nexcart-dev
+
+  interruptible: false
+
+  timeout: 20m
+
+  before_script:
+
+    - export TEMP_DIR="$(mktemp -d)"
+    - trap 'rm -rf "$TEMP_DIR"' EXIT
+
+    - export AZURE_CONFIG_DIR="$TEMP_DIR/azure"
+    - export KUBECONFIG="$TEMP_DIR/kubeconfig"
+
+    # Azure authentication
+    - az login --service-principal --username "$ARM_CLIENT_ID" --password "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID" --output none
+
+    - az account set --subscription "$ARM_SUBSCRIPTION_ID"
+
+    # Configure AKS credentials
+    - az aks get-credentials --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" --overwrite-existing
+
+    # Configure ACR server
+    - export ACR_SERVER="$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)"
+
+    # Verify required resources
+    - kubectl get deployment frontend-blue frontend-green -n "$K8S_NAMESPACE"
+
+    - kubectl get svc frontend-blue frontend-green -n "$K8S_NAMESPACE"
+
+    - kubectl get httproute nexcart-route -n "$K8S_NAMESPACE"
+
+
+# ------------------------------------------------------------
+# 01. Deploy Inactive Environment
+# ------------------------------------------------------------
+
+blue-green-deploy-azure:
+
+  extends: .azure-blue-green-common
+
+  stage: deploy
+
+  needs:
+    - job: acr-push
+
+  script:
+
+    # Identify active and inactive environments
+    - |
+      ROUTE=$(kubectl get httproute nexcart-route \
+        -n "$K8S_NAMESPACE" \
+        -o json)
+
+      ACTIVE_SERVICE=$(echo "$ROUTE" | jq -er '
+        .spec.rules[1].backendRefs
+        | select(length == 2)
+        | select(all(.[]; .name == "frontend-blue" or .name == "frontend-green"))
+        | select(([.[].weight] | add) == 100)
+        | map(select(.weight == 100))
+        | select(length == 1)
+        | .[0].name
+      ')
+
+      case "$ACTIVE_SERVICE" in
+        frontend-blue)
+          TARGET_SERVICE="frontend-green"
+          ;;
+        frontend-green)
+          TARGET_SERVICE="frontend-blue"
+          ;;
+        *)
+          echo "ERROR: Unsupported active environment."
+          exit 1
+          ;;
+      esac
+
+      echo "Active environment: $ACTIVE_SERVICE"
+      echo "Target environment: $TARGET_SERVICE"
+
+      printf 'ACTIVE_SERVICE=%s\nTARGET_SERVICE=%s\n' \
+        "$ACTIVE_SERVICE" "$TARGET_SERVICE" > blue-green.env
+
+      printf 'TARGET_IMAGE=%s\n' \
+        "$ACR_SERVER/nexcart/frontend:$IMAGE_TAG" >> blue-green.env
+
+    # Deploy latest frontend image
+    - |
+      kubectl set image deployment/"$TARGET_SERVICE" \
+        frontend="$ACR_SERVER/nexcart/frontend:$IMAGE_TAG" \
+        -n "$K8S_NAMESPACE"
+
+    # Verify deployment
+    - kubectl rollout status deployment/"$TARGET_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+
+    - kubectl get pods -n "$K8S_NAMESPACE" -l app="$TARGET_SERVICE"
+
+  artifacts:
+    reports:
+      dotenv: blue-green.env
+    expire_in: 2 hours
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "application" && $DEPLOY_STRATEGY == "blue-green" && $ENABLE_BLUE_GREEN == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: on_success
+
+    - when: never
+
+
+# ------------------------------------------------------------
+# 02. Verify Inactive Environment
+# ------------------------------------------------------------
+
+blue-green-verify-azure:
+
+  extends: .azure-blue-green-common
+
+  stage: deployment-verify
+
+  needs:
+    - job: blue-green-deploy-azure
+      artifacts: true
+
+  script:
+
+    - echo "Verifying $TARGET_SERVICE..."
+
+    - kubectl rollout status deployment/"$TARGET_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+
+    - kubectl get endpointslices -n "$K8S_NAMESPACE" -l kubernetes.io/service-name="$TARGET_SERVICE"
+
+    # Validate frontend directly
+    - |
+      kubectl port-forward svc/"$TARGET_SERVICE" :80 \
+        -n "$K8S_NAMESPACE" > "$TEMP_DIR/port-forward.log" 2>&1 &
+
+      PF_PID=$!
+      trap 'kill "$PF_PID" 2>/dev/null || true; rm -rf "$TEMP_DIR"' EXIT
+
+      for i in $(seq 1 30); do
+        LOCAL_PORT=$(sed -n 's/.*127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' \
+          "$TEMP_DIR/port-forward.log" | head -1)
+
+        if [[ -n "$LOCAL_PORT" ]]; then
+          break
+        fi
+
+        sleep 1
+      done
+
+      test -n "${LOCAL_PORT:-}"
+
+      curl -fsS --max-time 15 "http://127.0.0.1:$LOCAL_PORT/" -o /dev/null
+
+    - echo "Inactive frontend health verification completed."
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "application" && $DEPLOY_STRATEGY == "blue-green" && $ENABLE_BLUE_GREEN == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: on_success
+
+    - when: never
+
+
+# ------------------------------------------------------------
+# 03. Switch Production Traffic
+# ------------------------------------------------------------
+
+blue-green-switch-azure:
+
+  extends: .azure-blue-green-common
+
+  stage: traffic-switch
+
+  needs:
+    - job: blue-green-deploy-azure
+      artifacts: true
+
+    - job: blue-green-verify-azure
+
+  script:
+
+    # Verify current active environment and target image
+    - |
+      CURRENT_ACTIVE=$(kubectl get httproute nexcart-route \
+        -n "$K8S_NAMESPACE" -o json |
+        jq -er '.spec.rules[1].backendRefs[] | select(.weight == 100) | .name')
+
+      test "$CURRENT_ACTIVE" = "$ACTIVE_SERVICE"
+
+      CURRENT_IMAGE=$(kubectl get deployment "$TARGET_SERVICE" \
+        -n "$K8S_NAMESPACE" \
+        -o jsonpath='{.spec.template.spec.containers[?(@.name=="frontend")].image}')
+
+      test "$CURRENT_IMAGE" = "$TARGET_IMAGE"
+
+    - kubectl rollout status deployment/"$TARGET_SERVICE" -n "$K8S_NAMESPACE" --timeout=300s
+
+    # Switch 100% traffic to the new environment
+    - |
+      PATCH=$(jq -nc \
+        --arg active "$ACTIVE_SERVICE" \
+        --arg target "$TARGET_SERVICE" \
+        '[{
+          op: "replace",
+          path: "/spec/rules/1/backendRefs",
+          value: [
+            {name: $active, port: 80, weight: 0},
+            {name: $target, port: 80, weight: 100}
+          ]
+        }]')
+
+      kubectl patch httproute nexcart-route \
+        -n "$K8S_NAMESPACE" \
+        --type=json \
+        -p "$PATCH"
+
+    # Verify application
+    - kubectl describe httproute nexcart-route -n "$K8S_NAMESPACE"
+
+    - curl -fsS --retry 5 --retry-delay 3 --max-time 30 "$APPLICATION_URL/" -o /dev/null
+
+    - echo "Blue-Green traffic switch completed."
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "application" && $DEPLOY_STRATEGY == "blue-green" && $ENABLE_BLUE_GREEN == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+
+    - when: never
+
+
+# ------------------------------------------------------------
+# 04. Blue-Green Traffic Rollback
+# ------------------------------------------------------------
+
+blue-green-rollback-azure:
+
+  extends: .azure-blue-green-common
+
+  stage: rollback
+
+  script:
+
+    - |
+      case "${ROLLBACK_TARGET:-}" in
+        frontend-blue)
+          BLUE_WEIGHT=100
+          GREEN_WEIGHT=0
+          ;;
+        frontend-green)
+          BLUE_WEIGHT=0
+          GREEN_WEIGHT=100
+          ;;
+        *)
+          echo "ERROR: Invalid rollback target."
+          exit 1
+          ;;
+      esac
+
+      kubectl rollout status deployment/"$ROLLBACK_TARGET" \
+        -n "$K8S_NAMESPACE" --timeout=300s
+
+      PATCH=$(jq -nc \
+        --argjson blue "$BLUE_WEIGHT" \
+        --argjson green "$GREEN_WEIGHT" \
+        '[{
+          op: "replace",
+          path: "/spec/rules/1/backendRefs",
+          value: [
+            {name: "frontend-blue", port: 80, weight: $blue},
+            {name: "frontend-green", port: 80, weight: $green}
+          ]
+        }]')
+
+      kubectl patch httproute nexcart-route \
+        -n "$K8S_NAMESPACE" \
+        --type=json \
+        -p "$PATCH"
+
+    - kubectl describe httproute nexcart-route -n "$K8S_NAMESPACE"
+
+    - curl -fsS --retry 5 --retry-delay 3 --max-time 30 "$APPLICATION_URL/" -o /dev/null
+
+    - echo "Blue-Green rollback completed."
+
+  rules:
+
+    - if: '$DEPLOY_CLOUD == "azure" && $DEPLOY_MODE == "traffic-rollback" && $DEPLOY_STRATEGY == "blue-green" && $ENABLE_BLUE_GREEN == "true" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+
+    - when: never
