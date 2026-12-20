@@ -20,7 +20,7 @@ include:
   - local: "ci/terraform.yml"
 
   # Monitoring and Observability
-  - local: "ci/observability.yml"
+  - local: "ci/observability-deploy.yml"
 
   # Terraform Infrastructure Destroy
   - local: "ci/terraform-destroy.yml"
